@@ -41,10 +41,12 @@
 
 ## 公開方法（GitHub Pages）
 
-1. このブランチを `main` にマージする
-2. GitHub のリポジトリ → **Settings** → **Pages**
-3. **Source** を「Deploy from a branch」、**Branch** を `main` / `/ (root)` にして Save
+1. GitHub のリポジトリ → **Settings** → **Pages**
+2. **Source** を「Deploy from a branch」にする
+3. **Branch** で公開したいブランチ（例：`main`）と `/ (root)` を選んで Save
 4. 1〜2分後に `https://kosuke-sato0307.github.io/rpg-project/` で遊べます
+
+選んだブランチに push するたびに、自動で最新版に更新されます。
 
 ビルドは不要です（HTML/CSS/JavaScript をそのまま配信）。
 
