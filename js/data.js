@@ -60,11 +60,11 @@ function levelForExp(exp) {
 // acts: 特殊行動 { rate, name, dmg:[a,b] | heal:[a,b], msg }
 const MONSTERS = {
   blob:   { name: 'プルン', spr: 'blob', pal: { 1: '#0c2a10', 2: '#4cc84c', 3: '#2a8a30', 6: '#d8ffd0' },
-            hp: 5, atk: 8, def: 3, agi: 3, exp: 2, gold: 3 },
+            hp: 4, atk: 6, def: 2, agi: 2, exp: 3, gold: 4 },
   bat:    { name: 'ヤミコウモリ', spr: 'bat', pal: { 1: '#1a0c24', 2: '#7a4aa8', 4: '#e04040', 6: '#ffffff' },
-            hp: 7, atk: 10, def: 4, agi: 9, exp: 3, gold: 4 },
+            hp: 6, atk: 8, def: 3, agi: 6, exp: 4, gold: 5 },
   shroom: { name: 'おばけキノコ', spr: 'shroom', pal: { 1: '#2a1008', 2: '#d04030', 4: '#fff0e0', 6: '#f0dcb0' },
-            hp: 10, atk: 11, def: 6, agi: 3, exp: 4, gold: 6 },
+            hp: 9, atk: 10, def: 4, agi: 3, exp: 5, gold: 7 },
   wolf:   { name: 'ノラウルフ', spr: 'wolf', pal: { 1: '#1a1008', 2: '#8a5a30', 3: '#d8b080', 6: '#ffffff' },
             hp: 20, atk: 19, def: 10, agi: 12, exp: 8, gold: 14 },
   skel:   { name: 'ガイコツへい', spr: 'skel', pal: { 1: '#1a1a20', 6: '#e8e4d0' },
@@ -105,8 +105,12 @@ const MONSTERS = {
 };
 
 // 出現テーブル
+// early: レベルが lv 以下の あいだだけ つかう、よわめの テーブル（うえから じゅんに しらべる）
 const ENCOUNTERS = {
-  z0:    { list: ['blob', 'blob', 'bat', 'shroom'], max: 2 },
+  z0:    { list: ['blob', 'blob', 'bat', 'shroom'], max: 2, early: [
+    { lv: 1, list: ['blob'], max: 1 },
+    { lv: 2, list: ['blob', 'blob', 'bat'], max: 1 },
+  ] },
   z1:    { list: ['wolf', 'skel', 'mage', 'shroom', 'bat'], max: 2 },
   cave:  { list: ['skel', 'mage', 'poison', 'firebat', 'wolf'], max: 3 },
   z2:    { list: ['redblob', 'silver', 'wisp', 'poison'], max: 3 },
@@ -115,4 +119,21 @@ const ENCOUNTERS = {
 };
 
 // フラグ（セーブ用の順番。追加は末尾へ）
-const FLAG_IDS = ['king', 'golem', 'gate', 'clear', 'elder'];
+const FLAG_IDS = ['king', 'golem', 'gate', 'clear', 'elder', 'cheatStats', 'cheatExp', 'cheatSpells'];
+
+// うらコマンド（テスト用）。「つよさ」の がめんで CHEAT_CODE を いれると ひらく。
+// オン・オフは フラグとして セーブデータに のこる。
+const CHEAT_CODE = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right'];
+const CHEATS = [
+  { flag: 'cheatStats',  name: 'ステータス カンスト' },
+  { flag: 'cheatExp',    name: 'けいけんち 100ばい' },
+  { flag: 'cheatSpells', name: 'ぜんじゅもん しゅうとく' },
+];
+const CHEAT_STATS = { mhp: 999, mmp: 999, str: 255, agi: 255 };
+const CHEAT_EXP_RATE = 100;
+const MAX_EXP = 999999;
+
+function knownSpells(H) {
+  const lv = levelForExp(H.exp);
+  return SPELLS.filter(sp => H.flags.cheatSpells || sp.lv <= lv);
+}

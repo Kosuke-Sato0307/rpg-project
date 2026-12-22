@@ -10,7 +10,7 @@ const GAME_TITLE = 'ひかりの ゆうしゃ';
 
 function heroStats(H) {
   const lv = levelForExp(H.exp);
-  const b = heroBase(lv);
+  const b = H.flags.cheatStats ? CHEAT_STATS : heroBase(lv);
   return {
     lv, ...b,
     atk: b.str + (H.weapon ? ITEMS[H.weapon].atk : 0),
@@ -228,7 +228,7 @@ const Game = {
     if (enc && !m.safe) {
       if (this.grace > 0) { this.grace--; return; }
       const rate = { '.': 1 / 22, 'T': 1 / 13, ',': 1 / 16, '%': 1 / 12, '=': 1 / 40 }[ch] || (m.zone ? 0 : 1 / 18);
-      if (Math.random() < rate) await this.encounter(Battle.makeGroup(enc));
+      if (Math.random() < rate) await this.encounter(Battle.makeGroup(enc, heroStats(H).lv));
     }
   },
 
@@ -521,7 +521,7 @@ const Game = {
 
   async menuSpell() {
     const H = this.H, s = heroStats(H);
-    const spells = SPELLS.filter(sp => sp.lv <= s.lv);
+    const spells = knownSpells(H);
     if (!spells.length) { await UI.say('まだ じゅもんを おぼえていない。'); return false; }
     const i = await UI.pick({ x: 200, y: 60, w: 240, title: 'じゅもん', items: spells.map(sp => ({ label: sp.name, right: sp.mp, disabled: !sp.field || sp.mp > H.mp })) });
     if (i < 0) return false;
@@ -612,8 +612,38 @@ const Game = {
       ['ぶき', H.weapon ? ITEMS[H.weapon].name : 'なし'], ['よろい', H.armor ? ITEMS[H.armor].name : 'なし'], ['たて', H.shield ? ITEMS[H.shield].name : 'なし'],
       ['プレイじかん', `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`],
     ].map(([a, b]) => `<div class="row"><span>${a}</span><span>${esc(b)}</span></div>`).join('');
-    await UI.waitKey(el);
+    // うらコマンドの うけつけ
+    let keys = [], cheat = false;
+    await UI.waitKey(el, (k) => {
+      keys = [...keys, k].slice(-CHEAT_CODE.length);
+      cheat = keys.join() === CHEAT_CODE.join();
+      return cheat;
+    });
     el.remove();
+    if (cheat) await this.menuCheat();
+  },
+
+  // ---------- うらコマンド（テスト用）----------
+  async menuCheat() {
+    const H = this.H;
+    Sfx.play('lvup');
+    const items = () => [...CHEATS.map(c => ({ label: c.name, right: H.flags[c.flag] ? 'オン' : 'オフ' })), 'とじる'];
+    const m = UI.menu({ x: 80, y: 120, w: 320, title: 'うらコマンド', items: items() });
+    for (;;) {
+      const i = await m.choose();
+      if (i < 0 || i >= CHEATS.length) break;
+      const { flag } = CHEATS[i];
+      H.flags[flag] = !H.flags[flag];
+      if (flag === 'cheatStats') {
+        const s = heroStats(H);
+        // オンなら ぜんかい、オフなら もとの さいだいちまでに もどす
+        H.hp = H.flags[flag] ? s.mhp : Math.min(H.hp, s.mhp);
+        H.mp = H.flags[flag] ? s.mmp : Math.min(H.mp, s.mmp);
+      }
+      m.setItems(items());
+      this.showStatus(true);
+    }
+    m.close();
   },
 
   async menuSystem() {

@@ -177,10 +177,10 @@ const UI = (() => {
     msgEl = null; lines = [];
   }
 
-  // キー or タップで閉じる
-  function waitKey(el) {
+  // キー or タップで閉じる。onDir(方向) が true を返したときも閉じる
+  function waitKey(el, onDir) {
     return new Promise((res) => {
-      const h = { key(k) { if (k === 'a' || k === 'b') { pop(h); res(); } } };
+      const h = { key(k) { if (k === 'a' || k === 'b' || (onDir && onDir(k))) { pop(h); res(); } } };
       push(h);
       if (el) el.addEventListener('click', (e) => { e.stopPropagation(); if (top() === h) h.key('a'); });
     });

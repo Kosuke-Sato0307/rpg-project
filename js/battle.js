@@ -12,8 +12,9 @@ function calcDamage(atk, def) {
 const Battle = {
   state: null,
 
-  makeGroup(encId) {
-    const e = ENCOUNTERS[encId];
+  makeGroup(encId, lv) {
+    const base = ENCOUNTERS[encId];
+    const e = (base.early || []).find(t => lv <= t.lv) || base;
     const ids = [pickOne(e.list)];
     while (ids.length < e.max && Math.random() < 0.45) ids.push(pickOne(e.list));
     return ids;
@@ -100,6 +101,7 @@ const Battle = {
     if (result === 'win') {
       let exp = 0, gold = 0;
       enemies.forEach(e => { exp += e.m.exp; gold += e.m.gold; });
+      if (H.flags.cheatExp) exp *= CHEAT_EXP_RATE;
       await UI.wait(200);
       if (!opts.noReward) {
         Sfx.play('win');
@@ -118,8 +120,8 @@ const Battle = {
   },
 
   async gainExp(H, exp, sayWait) {
-    const before = heroStats(H);
-    H.exp += exp;
+    const before = heroStats(H), known = knownSpells(H);
+    H.exp = Math.min(MAX_EXP, H.exp + exp);
     const after = heroStats(H);
     if (after.lv > before.lv) {
       Sfx.play('lvup');
@@ -132,8 +134,8 @@ const Battle = {
       H.hp = Math.min(after.mhp, H.hp + (after.mhp - before.mhp));
       H.mp = Math.min(after.mmp, H.mp + (after.mmp - before.mmp));
       if (ups.length) await UI.say(ups.join('\n'), { append: true });
-      for (const sp of SPELLS) {
-        if (sp.lv > before.lv && sp.lv <= after.lv) await sayWait(`${sp.name}の じゅもんを おぼえた！`);
+      for (const sp of knownSpells(H)) {
+        if (!known.includes(sp)) await sayWait(`${sp.name}の じゅもんを おぼえた！`);
       }
     }
   },
@@ -151,8 +153,7 @@ const Battle = {
           const t = await this.target(alive);
           if (t) return { type: 'attack', target: t };
         } else if (c === 1) {
-          const s = heroStats(H);
-          const spells = SPELLS.filter(sp => sp.lv <= s.lv);
+          const spells = knownSpells(H);
           if (!spells.length) { await this.note('まだ じゅもんを おぼえていない。'); continue; }
           const i = await UI.pick({ x: 172, y: 150, w: 230, title: 'じゅもん', items: spells.map(sp => ({ label: sp.name, right: sp.mp, disabled: !sp.battle || sp.mp > H.mp })) });
           if (i < 0) continue;
