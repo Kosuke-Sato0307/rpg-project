@@ -628,7 +628,7 @@ const Game = {
     const H = this.H;
     Sfx.play('lvup');
     const items = () => [...CHEATS.map(c => ({ label: c.name, right: H.flags[c.flag] ? 'オン' : 'オフ' })), 'とじる'];
-    const m = UI.menu({ x: 80, y: 120, w: 320, title: 'うらコマンド', items: items() });
+    const m = UI.menu({ x: 50, y: 120, w: 380, title: 'うらコマンド', items: items() });
     for (;;) {
       const i = await m.choose();
       if (i < 0 || i >= CHEATS.length) break;
