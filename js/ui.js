@@ -32,7 +32,15 @@ const UI = (() => {
     lines = [];
   }
   function msgClose() { if (msgEl) { msgEl.remove(); msgEl = null; lines = []; } }
-  function render() { if (msgTextEl) msgTextEl.textContent = lines.slice(-4).join('\n'); }
+  // さいごの 4ぎょうを だす。ながくて おりかえした ぶんは うえから けずる
+  function render() {
+    if (!msgTextEl) return;
+    const all = lines.join('\n').split('\n');
+    for (let n = Math.min(4, all.length); n > 0; n--) {
+      msgTextEl.textContent = all.slice(-n).join('\n');
+      if (msgTextEl.offsetHeight <= 4 * 27) break;
+    }
+  }
 
   // say(text, {append, auto(ms), wait:false})
   function say(text, opt = {}) {

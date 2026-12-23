@@ -47,6 +47,8 @@ function serialize(st) {
   const maxChest = 32;
   writeVar(out, bitsToNum(Array.from({ length: maxChest }, (_, i) => st.chests[i])));
   writeVar(out, Math.floor(st.time));
+  // 32ばん いこうの 宝箱（ふるい セーブデータには ない）
+  writeVar(out, bitsToNum(Array.from({ length: maxChest }, (_, i) => st.chests[i + maxChest])));
   // チェックサム
   let a = 17, b = 31;
   for (const v of out) { a = (a + v) % 251; b = (b + a) % 251; }
@@ -89,6 +91,10 @@ function deserialize(bytes) {
   const ch = readVar(body, pos);
   for (let i = 0; i < 32; i++) if (Math.floor(ch / 2 ** i) % 2) st.chests[i] = true;
   st.time = readVar(body, pos);
+  if (pos.i < body.length) {
+    const ch2 = readVar(body, pos);
+    for (let i = 0; i < 32; i++) if (Math.floor(ch2 / 2 ** i) % 2) st.chests[i + 32] = true;
+  }
   return st;
 }
 

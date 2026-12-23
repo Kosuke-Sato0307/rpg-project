@@ -3,6 +3,8 @@
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+const abilityHeal = (a, mhp) => a.ratio ? Math.floor(mhp * a.ratio) : rand(a.pow[0], a.pow[1]);
+
 function calcDamage(atk, def) {
   const base = (atk - def / 2) / 2;
   if (base < 1) return Math.random() < 0.5 ? 1 : 0;
@@ -53,7 +55,7 @@ const Battle = {
 
     await UI.wait(350);
     bs.intro = 0;
-    const names = Object.entries(cnt).map(([n, c]) => c > 1 ? `${n}が ${c}ひき` : n).join('と ');
+    const names = Object.entries(cnt).map(([n, c]) => c > 1 ? `${n} ${c}ひき` : n).join('と ');
     if (opts.intro) await UI.say(opts.intro, { auto: 900 });
     else await UI.say(`${names}が あらわれた！`, { auto: 900 });
 
@@ -240,7 +242,7 @@ const Battle = {
       Sfx.play('lvup');
       await say(`${H.name}は ちからを ためた！`);
     } else if (sk.type === 'heal') {
-      const v = Math.min(s.mhp - H.hp, Math.floor(s.mhp * sk.ratio));
+      const v = Math.min(s.mhp - H.hp, abilityHeal(sk, s.mhp));
       await say(`${H.name}の ${sk.name}！`);
       H.hp += v; drawStatus();
       Sfx.play('heal');
@@ -300,7 +302,7 @@ const Battle = {
       Sfx.play('spell');
       await say(`${H.name}は ${sp.name}の じゅもんを となえた！`);
       if (sp.type === 'heal') {
-        const v = Math.min(s.mhp - H.hp, rand(sp.pow[0], sp.pow[1]));
+        const v = Math.min(s.mhp - H.hp, abilityHeal(sp, s.mhp));
         H.hp += v; drawStatus();
         Sfx.play('heal');
         await say(`${H.name}の HPが ${v} かいふくした！`);

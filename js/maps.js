@@ -1,10 +1,11 @@
 'use strict';
 // ===== マップ =====
+// ほくほうの たいりくなどは js/maps2.js、セリフや イベントは js/story.js
 // 共通タイル: . 草  ~ 水  T/t 木  ^ 山  , 砂  % 毒沼  = 橋  G 封印の門
 //           L 城下町  M 村  C 洞窟  Z 塔
 // 屋内: # 壁  _ 床  + 扉  | カウンター  R じゅうたん  X 玉座  p 道  f 花  b ベッド  k 机  > < 階段
 
-const BLOCK = new Set(['~', '^', 't', '#', '|', 'G', 'b', 'k', 'X']);
+const BLOCK = new Set(['~', '^', 't', '#', '|', 'G', 'b', 'k', 'X', 'A', 'B', 'E']);
 
 const MAPS = {};
 
@@ -33,7 +34,7 @@ MAPS.world = {
     '~~~.................~~~...........^^^^^^^~~~',
     '~~~.................~~~~...TT......^^^^^.~~~',
     '~~~................=====.TTTT......^^^^^..~~',
-    '~~.................~~~~~.TTTTT......^^^^..~~',
+    '~~.................~~~~~.THTTT......^^^^..~~',
     '~~.......L.........~~~~~~TTTTT............~~',
     '~..............TTT.~~~~~~..T.............~~~',
     '~....%.......TTTTTT.~~~~........M........~~~',
@@ -56,6 +57,7 @@ MAPS.world = {
     { x: 9, y: 23, to: 'lumina', tx: 11, ty: 23, dir: 'up' },
     { x: 32, y: 25, to: 'minato', tx: 9, ty: 16, dir: 'up' },
     { x: 7, y: 5, to: 'cave1', tx: 4, ty: 13, dir: 'up' },
+    { x: 26, y: 22, to: 'shrine1', tx: 1, ty: 1, dir: 'down', need: { stage: 4, msg: 'ほこらの とびらは\nかたく とざされている。' } },
     { x: 33, y: 4, to: 'tower1', tx: 8, ty: 14, dir: 'up' },
   ],
 };
@@ -90,9 +92,11 @@ MAPS.lumina = {
     'tttttttttttp.ttttttttttt',
   ],
   npcs: [
-    { id: 'king', x: 11, y: 2, spr: 'king', crown: true, talk: (g) => g.talkKing() },
+    { id: 'king', x: 11, y: 2, spr: 'king', crown: true, talk: () => Story.king() },
+    { x: 9, y: 3, spr: 'princess', hide: (g) => { const s = Story.stage(); return !(s >= 15 || ((g.flag('princess') || s >= 6) && s < 9)); }, talk: () => Story.serenaTown() },
+    { x: 13, y: 3, spr: 'rio', hide: (g) => { const s = Story.stage(); return !(s >= 7 || (g.flag('princess') && s < 5)) || s === 14; }, talk: () => Story.rioTown() },
     { x: 10, y: 6, spr: 'soldier', talk: async (g) => {
-      await g.say('へいし「ここは ルミナの おしろ。\nおうさまは まおうの ことで\nずっと おなやみなのだ。」');
+      await g.say('へいし「ここは ルミナの おしろ。\nセレナさまは やさしくて\nゆうかんな おかたなのだ。」');
     } },
     { x: 12, y: 6, spr: 'soldier', talk: async (g) => {
       await g.say('へいし「つよさを みたいときは\nメニューの「つよさ」を えらぶのだ。\nB/Xボタンで メニューが ひらくぞ。」');
@@ -107,8 +111,8 @@ MAPS.lumina = {
       await g.say('こども「ひがしの はしを わたると\nつよい まものが でるんだって！」');
     } },
     { x: 15, y: 21, spr: 'woman', move: true, talk: async (g) => {
-      if (g.flag('clear')) return g.say('むすめ「まおうを たおしたのね！\nありがとう、' + g.hero.name + 'さま！」');
-      await g.say('むすめ「きたの やまの どうくつには\nいしの きょじんが すんでいるそうよ。」');
+      if (g.flag('clear')) return g.say('むすめ「' + g.hero.name + 'さま、\nあなたを しんじています！」');
+      await g.say('むすめ「きたの どうくつの きょじんは\nなにかを まもっている\nという うわさよ。」');
     } },
     { x: 20, y: 8, spr: 'man', move: true, talk: async (g) => {
       await g.say('おとこ「ぼうけんの きろくは\nメニューの「セーブ」で のこせるよ。\n「ふっかつのじゅもん」を つかえば\nほかの きかいでも つづきが できる！」');
@@ -117,7 +121,7 @@ MAPS.lumina = {
 };
 
 MAPS.minato = {
-  name: 'ミナトのむら', theme: 'town', outside: '.', safe: true,
+  name: 'ミナトのむら', visit: 'vMinato', theme: 'town', outside: '.', safe: true,
   exit: { to: 'world', x: 32, y: 25 },
   tiles: [
     'tttttttttttttttttttt',
@@ -142,15 +146,8 @@ MAPS.minato = {
     { x: 3, y: 5, spr: 'merchant', talk: (g) => g.shop(['iron', 'steel', 'chain', 'plate', 'ishield', 'mshield']) },
     { x: 5, y: 5, spr: 'woman', talk: (g) => g.shop(['herb', 'herb2', 'ether', 'wing']) },
     { x: 14, y: 5, spr: 'man', talk: (g) => g.inn(20) },
-    { x: 15, y: 12, spr: 'oldman', talk: async (g) => {
-      g.setFlag('elder');
-      if (g.flag('clear')) return g.say('ちょうろう「まおうの けはいが きえた…\nおぬしこそ まことの ゆうしゃじゃ。」');
-      await g.say('ちょうろう「きたの まおうの とうには\nいにしえの ひかりの ぶぐが\nねむっておると いう。」');
-      await g.say('ちょうろう「とうへの はしは\nふういんの もんで とざされておる。\nひかりのかぎが なければ\nとおれぬのじゃ。」');
-    } },
-    { x: 8, y: 3, spr: 'sailor', move: true, talk: async (g) => {
-      await g.say('ふなのり「うみの むこうに みえる\nむらさきの しまが まおうの すみかさ。\nちかづく きにも ならねえよ。」');
-    } },
+    { x: 15, y: 12, spr: 'oldman', talk: () => Story.elder() },
+    { x: 8, y: 3, spr: 'sailor', move: true, talk: () => Story.sailor() },
     { x: 11, y: 12, spr: 'child', move: true, talk: async (g) => {
       await g.say('こども「どくの ぬまを あるくと\nHPが へっちゃうんだよ。」');
     } },
@@ -182,6 +179,9 @@ MAPS.cave1 = {
   warps: [
     { x: 4, y: 14, to: 'world', tx: 7, ty: 5, dir: 'down' },
     { x: 18, y: 1, to: 'cave2', tx: 5, ty: 13, dir: 'up' },
+  ],
+  npcs: [
+    { x: 14, y: 13, spr: 'rio', hide: (g) => g.flag('princess') || g.flag('gate'), talk: () => Story.rioCave() },
   ],
   chests: [
     { id: 0, x: 1, y: 1, item: 'herb' },
@@ -218,7 +218,8 @@ MAPS.cave2 = {
     { id: 5, x: 18, y: 5, gold: 150 },
   ],
   npcs: [
-    { id: 'golem', x: 9, y: 4, mon: 'golem', hide: (g) => g.flag('golem'), talk: (g) => g.talkGolem() },
+    { id: 'golem', x: 9, y: 4, mon: 'golem', hide: (g) => g.flag('golem'), talk: () => Story.golem() },
+    { x: 10, y: 1, spr: 'princess', hide: (g) => !g.flag('golem') || g.flag('princess') || g.flag('gate'), talk: () => Story.serenaCave() },
   ],
 };
 
@@ -281,6 +282,9 @@ MAPS.tower2 = {
     { id: 9, x: 3, y: 3, item: 'holy' },
     { id: 10, x: 16, y: 13, item: 'ether' },
   ],
+  npcs: [
+    { x: 8, y: 13, mon: 'drio', hide: (g) => g.flag('rio2') || g.flag('clear'), talk: () => Story.rioDark() },
+  ],
 };
 
 MAPS.tower3 = {
@@ -307,7 +311,7 @@ MAPS.tower3 = {
     { x: 8, y: 13, to: 'tower2', tx: 3, ty: 12, dir: 'right' },
   ],
   npcs: [
-    { id: 'zarba', x: 8, y: 3, mon: 'zarba', hide: (g) => g.flag('clear'), talk: (g) => g.talkZarba() },
+    { id: 'zarba', x: 8, y: 3, mon: 'zarba', hide: (g) => g.flag('clear'), talk: () => Story.zarba() },
   ],
 };
 
@@ -318,5 +322,7 @@ function mapTile(map, x, y, flags) {
   if (y < 0 || y >= map.tiles.length || x < 0 || x >= map.tiles[0].length) return map.outside;
   const ch = map.tiles[y][x];
   if (ch === 'G' && flags && flags.gate) return '=';
+  if (ch === 'N' && !(flags && flags.dragon)) return '~';
+  if (ch === 'W' && !(flags && flags.final)) return '*';
   return ch;
 }

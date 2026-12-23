@@ -6,6 +6,13 @@ const MOVE_MS = 150;
 const DV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
 const BAG_MAX = 12;
+// 「かえりのはね」「リターン」で もどれる まち（flag: いったことがあるか）
+const TOWNS = [
+  { name: 'ルミナのまち', map: 'world', x: 9, y: 24 },
+  { name: 'ミナトのむら', flag: 'vMinato', map: 'world', x: 32, y: 26 },
+  { name: 'ノルデンのまち', flag: 'vNorden', map: 'world2', x: 11, y: 10 },
+  { name: 'サンドラのまち', flag: 'vSandra', map: 'world2', x: 33, y: 27 },
+];
 const GAME_TITLE = 'ひかりの ゆうしゃ';
 
 function heroStats(H) {
@@ -59,20 +66,28 @@ const Game = {
       const v = Math.min(s.mmp - H.mp, rand(it.mp[0], it.mp[1]));
       H.mp += v; Sfx.play('heal');
       await say(`MPが ${v} かいふくした！`);
-    } else if (it.ret) {
-      await this.returnToTown();
     }
   },
-  async returnToTown() {
+  // もどる まちを えらぶ。やめたら null
+  async chooseTown() {
+    const list = TOWNS.filter(t => !t.flag || this.H.flags[t.flag]);
+    if (list.length === 1) return list[0];
+    await UI.say('どこへ もどりますか？', { wait: false });
+    const i = await UI.pick({ x: 200, y: 110, w: 268, items: list.map(t => t.name) });
+    UI.msgClose();
+    return i < 0 ? null : list[i];
+  },
+  async returnToTown(t) {
     Sfx.play('spell');
     await UI.say(`${this.H.name}の からだが ひかりに つつまれた！`);
     UI.msgClose();
-    await this.gotoMap('world', 9, 24, 'down');
+    await this.gotoMap(t.map, t.x, t.y, 'down');
   },
 
   // ---------- マップ ----------
   setMap(id) {
     this.mapId = id; this.map = MAPS[id]; this.H.map = id;
+    if (this.map.visit) this.H.flags[this.map.visit] = true;
     this.buildNpcs();
     this.grace = 4;
     this.mv = null;
@@ -109,6 +124,14 @@ const Game = {
     const m = this.map, ch = mapTile(m, this.H.x, this.H.y);
     if (m.theme === 'cave') return { sky: '#1a120c', ground: '#3a2a1a', floor: '#2a1e12' };
     if (m.theme === 'tower') return { sky: '#120a1e', ground: '#2a1a3a', floor: '#1e1428' };
+    if (m.theme === 'water') return { sky: '#0a2a4a', ground: '#2a6a8a', floor: '#1a4a68' };
+    if (m.theme === 'ice') return { sky: '#5080b0', ground: '#c0e0f0', floor: '#90c0e0' };
+    if (m.theme === 'sand' && !m.safe) return { sky: '#2a1a08', ground: '#8a6828', floor: '#6a4c1c' };
+    if (m.theme === 'fire') return { sky: '#200400', ground: '#802008', floor: '#501408' };
+    if (m.theme === 'dark') return { sky: '#080010', ground: '#301048', floor: '#200830' };
+    if (m.theme === 'abyss') return { sky: '#000008', ground: '#101850', floor: '#080c30' };
+    if (ch === '*' || ch === 'F') return { sky: '#7098d0', ground: '#e0ecf8', floor: '#c0d4e8' };
+    if (ch === 'q') return { sky: '#201028', ground: '#504858', floor: '#383040' };
     if (ch === '%') return { sky: '#2a1a3a', ground: '#4a2a5a', floor: '#3a2048' };
     if (ch === ',') return { sky: '#3a6ac0', ground: '#c8a860', floor: '#b09048' };
     if (ch === 'T') return { sky: '#1a4a2a', ground: '#2a6a2a', floor: '#1e5a1e' };
@@ -199,7 +222,7 @@ const Game = {
       return;
     }
     const ch = mapTile(m, nx, ny, H.flags);
-    if (ch === 'G') { this.run(() => this.gateEvent()); return; }
+    if (ch === 'G') { this.run(() => Story.gate()); return; }
     const npc = this.npcAt(nx, ny);
     if (npc) {
       if (npc.def.mon) this.run(() => npc.def.talk(this.api));
@@ -211,7 +234,8 @@ const Game = {
 
   async onStep() {
     const H = this.H, m = this.map;
-    const w = (m.warps || []).find(w => w.x === H.x && w.y === H.y);
+    const w = (m.warps || []).find(w => w.x === H.x && w.y === H.y && !(w.hidden && w.hidden(H.flags)));
+    if (w && w.need && Story.stage() < w.need.stage) { await UI.say(w.need.msg); return; }
     if (w) {
       Sfx.play(MAPS[w.to].theme === m.theme ? 'stairs' : 'door');
       await this.gotoMap(w.to, w.tx, w.ty, w.dir);
@@ -221,14 +245,15 @@ const Game = {
     if (chest && !H.chests[chest.id]) { await this.openChest(chest); return; }
     const ch = mapTile(m, H.x, H.y, H.flags);
     if (ch === '%') {
+      // どくの ぬま。かざんでは ようがん
       Sfx.play('poison');
       this.flash = 150;
-      H.hp = Math.max(1, H.hp - 1);
+      H.hp = Math.max(1, H.hp - (m.theme === 'fire' ? 8 : 1));
     }
     const enc = m.zone ? m.zone(H.x, H.y) : m.enc;
     if (enc && !m.safe) {
       if (this.grace > 0) { this.grace--; return; }
-      const rate = { '.': 1 / 22, 'T': 1 / 13, ',': 1 / 16, '%': 1 / 12, '=': 1 / 40 }[ch] || (m.zone ? 0 : 1 / 18);
+      const rate = { '.': 1 / 22, '*': 1 / 22, 'q': 1 / 22, 'N': 1 / 40, 'T': 1 / 13, 'F': 1 / 13, ',': 1 / 16, '%': 1 / 12, '=': 1 / 40 }[ch] || (m.zone ? 0 : 1 / 18);
       if (Math.random() < rate) await this.encounter(Battle.makeGroup(enc, heroStats(H).lv));
     }
   },
@@ -252,11 +277,19 @@ const Game = {
     const s = heroStats(H);
     H.hp = s.mhp; H.mp = s.mmp;
     H.gold = Math.floor(H.gold / 2);
-    this.setMap('lumina'); H.x = 11; H.y = 5; H.dir = 'up';
+    // だい2ぶの たいりくで たおれたら ノルデンの やどやで めざめる
+    const north = this.map.region === 'north';
+    if (north) { this.setMap('norden'); H.x = 13; H.y = 5; H.dir = 'up'; }
+    else { this.setMap('lumina'); H.x = 11; H.y = 5; H.dir = 'up'; }
     await UI.wait(400);
     await this.fadeTo(0);
-    await UI.say(`おう「おお ${H.name}よ！\nよくぞ もどってきた。\nかみの みちびきで いのちを とりとめたのじゃ。」`);
-    await UI.say('おう「もちきんは はんぶんに なって しもうたが\nくじけず もういちど たびだつのじゃ！」');
+    if (north) {
+      await UI.say('やどや「きが ついたかい？\nゆきの なかで たおれて\nいたんだよ。」');
+      await UI.say('もちきんは はんぶんに なっていた……');
+      return;
+    }
+    await UI.say(`おう「おお ${H.name}よ！\nよくぞ もどってきた。\nかみの みちびきで いのちを\nとりとめたのじゃ。」`);
+    await UI.say('おう「もちきんは はんぶんに\nなって しもうたが くじけず\nもういちど たびだつのじゃ！」');
   },
 
   async openChest(c) {
@@ -297,24 +330,10 @@ const Game = {
       await npc.def.talk(this.api);
       return;
     }
-    if (mapTile(this.map, tx, ty, H.flags) === 'G') return this.gateEvent();
+    if (mapTile(this.map, tx, ty, H.flags) === 'G') return Story.gate();
     const ch = mapTile(this.map, H.x, H.y);
     if (ch === '>' || ch === '<') return UI.say('かいだんが ある。');
     await UI.say(`${H.name}は あたりを しらべた。\nしかし なにも みつからなかった。`);
-  },
-
-  async gateEvent() {
-    const H = this.H;
-    if (H.flags.gate) return;
-    if (this.count('key')) {
-      await UI.say('ふういんの もんが ゆくてを ふさいでいる。');
-      Sfx.play('spell');
-      await UI.say(`${H.name}は ひかりのかぎを つかった！\nもんが しずかに ひらいていく……`);
-      H.flags.gate = true;
-      Sfx.play('door');
-    } else {
-      await UI.say('ふういんの もんが ゆくてを ふさいでいる。\nかぎが かかっていて びくとも しない。');
-    }
   },
 
   // ---------- 店・宿 ----------
@@ -412,96 +431,9 @@ const Game = {
     await UI.say('いってらっしゃいませ！');
   },
 
-  // ---------- イベント ----------
-  async talkKing() {
-    const H = this.H;
-    if (!H.flags.king) {
-      await UI.say(`おう「おお、${H.name}よ！\nよくぞ まいった。」`);
-      await UI.say('おう「いま この くには\nまおう ザルバの やみに\nおおわれようと しておる。」');
-      await UI.say('おう「ザルバは きたの しまの\nとうに ひそんで おる。\nだが とうへの はしは\nふういんの もんで とざされておるのじゃ。」');
-      await UI.say('おう「もんを ひらく ひかりのかぎは\nきたの やまの どうくつの\nおくふかくに あると つたわる。」');
-      await UI.say(`おう「${H.name}よ、たのんだぞ！\nこれは わずかだが たびの しきんじゃ。」`);
-      Sfx.play('chest');
-      this.addGold(60);
-      await UI.say(`${H.name}は 60ゴールドを うけとった！`);
-      await UI.say('おう「つかれたら まちの やどやで やすむのじゃ。\nわしに はなしかければ\nぼうけんの きろくも つけてやろう。」');
-      H.flags.king = true;
-      return;
-    }
-    if (H.flags.clear) {
-      await UI.say(`おう「${H.name}よ、そなたは この くにの えいゆうじゃ！\nいつまでも この まちで\nゆっくり して いくがよい。」`);
-    } else {
-      const s = heroStats(H);
-      await UI.say(`おう「おお、${H.name}よ！\nよくぞ もどった。」`);
-      if (s.lv < MAX_LV) await UI.say(`おう「そなたが つぎの レベルに なるには\nあと ${expForLevel(s.lv + 1) - H.exp}ポイントの\nけいけんが ひつようじゃ。」`);
-      if (H.flags.gate) await UI.say('おう「ふういんの もんは ひらかれた。\nまおうの とうへ いそぐのじゃ！」');
-      else if (this.count('key')) await UI.say('おう「おお、それは ひかりのかぎ！\nとうへの はしは ミナトの むらの きたじゃ。」');
-    }
-    await UI.say('おう「これまでの ぼうけんを\nきろくして おくか？」', { wait: false });
-    if (await UI.yesno()) {
-      const ok = Save.store(H);
-      await UI.say(ok ? 'おう「しかと きろくしたぞ！」' : 'きろくに しっぱいしました…');
-    }
-    await UI.say(`おう「では ゆけ、${H.name}よ！」`);
-  },
-
-  async talkGolem() {
-    if (this.H.flags.golem) return;
-    await UI.say('いしの きょじんが みちを ふさいでいる！');
-    await UI.say('「ゴゴゴ……\nひかりのかぎは わたさぬ……！」');
-    UI.msgClose();
-    const r = await this.encounter(['golem'], { boss: true, intro: 'ストーンゴーレムが おそいかかってきた！', winMsg: 'ストーンゴーレムを たおした！' });
-    if (r === 'win') {
-      this.H.flags.golem = true;
-      this.buildNpcs();
-      await UI.say('いしの きょじんは くずれおちた。\nおくへの みちが ひらけた！');
-    }
-  },
-
-  async talkZarba() {
-    const H = this.H;
-    await UI.say(`ザルバ「よくぞ ここまで きた、${H.name}よ。」`);
-    await UI.say('ザルバ「だが ひかりの ゆうしゃの でんせつも\nここで おわりだ。\nやみの なかで ねむるが よい！」');
-    UI.msgClose();
-    const r = await this.encounter(['zarba'], { boss: true, intro: 'まおう ザルバが たちはだかった！', noReward: true });
-    if (r !== 'win') return;
-    H.flags.clear = true;
-    this.buildNpcs();
-    await UI.say('ザルバ「ぐ……ぐおおお……！\nまさか……この わしが……」');
-    await UI.say('まおう ザルバは やみの なかへ きえていった……');
-    await UI.say('とうを つつんでいた やみが\nしずかに はれていく……');
-    UI.msgClose();
-    await this.ending();
-  },
-
-  async ending() {
-    const H = this.H;
-    await this.fadeTo(1);
-    this.setMap('lumina'); H.x = 11; H.y = 5; H.dir = 'up';
-    const s = heroStats(H);
-    H.hp = s.mhp; H.mp = s.mmp;
-    await UI.wait(800);
-    await this.fadeTo(0);
-    await UI.say(`おう「おお、${H.name}よ！\nまおうを たおしたのだな！」`);
-    await UI.say('おう「くにじゅうの ひとびとが\nそなたに かんしゃして おるぞ。\nほんとうに ありがとう！」');
-    UI.msgClose();
-    await this.fadeTo(1);
-    const t = Math.floor(H.time);
-    const el = UI.box(40, 60, 400, null, 'ending');
-    el.innerHTML = `<div class="big">～ おわり ～</div>
-      <p>こうして ${esc(H.name)}の なは<br>ひかりの ゆうしゃとして<br>ながく かたりつがれることと なった。</p>
-      <p>レベル ${s.lv}　プレイじかん ${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}</p>
-      <p class="dim">あそんでくれて ありがとう！</p>`;
-    await new Promise(res => { const h = { key: (k) => { if (k === 'a' || k === 'b') { UI.handleRemove(h); res(); } } }; UI.pushHandler(h); el.addEventListener('click', () => h.key('a')); });
-    el.remove();
-    await this.fadeTo(0);
-    await UI.say('（クリアデータを きろくしますか？）', { wait: false });
-    if (await UI.yesno()) { Save.store(H); await UI.say('きろくしました。\nこのあとも せかいを たんけんできます。'); }
-  },
-
   // ---------- フィールドメニュー ----------
   async fieldMenu() {
-    const main = UI.menu({ x: 316, y: 12, w: 152, items: ['じゅもん', 'とくぎ', 'どうぐ', 'そうび', 'つよさ', 'システム'] });
+    const main = UI.menu({ x: 316, y: 12, w: 152, items: ['じゅもん', 'とくぎ', 'どうぐ', 'そうび', 'つよさ', 'もくてき', 'システム'] });
     this.showStatus(true);
     try {
       for (;;) {
@@ -512,7 +444,8 @@ const Game = {
         else if (c === 2) close = await this.menuItem();
         else if (c === 3) await this.menuEquip();
         else if (c === 4) await this.menuStatus();
-        else if (c === 5) close = await this.menuSystem();
+        else if (c === 5) await Story.objective();
+        else if (c === 6) close = await this.menuSystem();
         UI.msgClose();
         this.showStatus(true);
         if (close) return;
@@ -531,17 +464,19 @@ const Game = {
     const cast = isSpell ? `${H.name}は ${ab.name}の じゅもんを となえた！` : `${H.name}の ${ab.name}！`;
     if (!ab.field) { await UI.say('ここでは つかえない！'); return false; }
     if (ab.mp > H.mp) { await UI.say('MPが たりない！'); return false; }
-    if (ab.type === 'return' && this.mapId !== 'world') { await UI.say(`${cast}\nしかし てんじょうに さえぎられた！`); H.mp -= ab.mp; return false; }
+    if (ab.type === 'return' && !this.map.zone) { await UI.say(`${cast}\nしかし てんじょうに さえぎられた！`); H.mp -= ab.mp; return false; }
+    const town = ab.type === 'return' ? await this.chooseTown() : null;
+    if (ab.type === 'return' && !town) return false;
     H.mp -= ab.mp;
     Sfx.play('spell');
     await UI.say(cast);
     if (ab.type === 'heal') {
-      const v = Math.min(s.mhp - H.hp, ab.ratio ? Math.floor(s.mhp * ab.ratio) : rand(ab.pow[0], ab.pow[1]));
+      const v = Math.min(s.mhp - H.hp, abilityHeal(ab, s.mhp));
       H.hp += v; Sfx.play('heal');
       await UI.say(`${H.name}の HPが ${v} かいふくした！`, { append: true });
     } else if (ab.type === 'return') {
       UI.msgClose();
-      await this.gotoMap('world', 9, 24, 'down');
+      await this.gotoMap(town.map, town.x, town.y, 'down');
       return true;
     }
     return false;
@@ -550,7 +485,7 @@ const Game = {
   async menuItem() {
     const H = this.H;
     if (!H.items.length) { await UI.say('なにも もっていない。'); return false; }
-    const i = await UI.pick({ x: 150, y: 50, w: 300, title: 'どうぐ', items: H.items.map(it => ({ label: ITEMS[it.id].name, right: it.n > 1 ? '×' + it.n : '' })) });
+    const i = await UI.pick({ x: 150, y: 16, w: 300, title: 'どうぐ', items: H.items.map(it => ({ label: ITEMS[it.id].name, right: it.n > 1 ? '×' + it.n : '' })) });
     if (i < 0) return false;
     const it = H.items[i], def = ITEMS[it.id];
     const isEq = ['weapon', 'armor', 'shield'].includes(def.type);
@@ -559,12 +494,12 @@ const Game = {
     if (a < 0) return false;
     const act = acts[a];
     if (act === 'つかう') {
-      if (def.ret && this.mapId !== 'world' && !MAPS[this.mapId].safe) {
-        // どうくつ・とうの中でも つかえる
-      }
+      // かえりのはねは どうくつ・とうの中でも つかえる
+      const town = def.ret ? await this.chooseTown() : null;
+      if (def.ret && !town) return false;
       this.removeItem(it.id);
       await UI.say(`${H.name}は ${def.name}を つかった！`);
-      if (def.ret) { await this.returnToTown(); return true; }
+      if (town) { await this.returnToTown(town); return true; }
       await this.applyItem(def, (t) => UI.say(t, { append: true }));
     } else if (act === 'そうびする') {
       this.equip(it.id);
@@ -772,7 +707,7 @@ const Game = {
     this.H = null; this.hideStatus();
     UI.clearAll();
     const logo = UI.box(10, 36, 460, null, 'logo');
-    logo.innerHTML = `<div class="big">${GAME_TITLE}</div><div class="sub">～ まおうの とう ～</div>`;
+    logo.innerHTML = `<div class="big">${GAME_TITLE}</div><div class="sub">～ とこやみの もん ～</div>`;
     const tip = UI.box(10, 384, 460, null, 'tip');
     tip.innerHTML = document.body.classList.contains('touch') ? 'A：けってい・はなす　B：もどる・メニュー' : '';
     const fromLink = pendingLink || (location.hash.match(/save=([A-Za-z0-9_-]+)/) || [])[1];
@@ -834,13 +769,11 @@ const Game = {
     this.setMap('lumina');
     this.mode = 'field';
     this.busy++;
-    await UI.say('……とおい むかし。\nひかりの ゆうしゃが まおうを ふうじ\nせかいに へいわが おとずれた。');
-    await UI.say('しかし ときは ながれ……\nまおう ザルバが ふっかつした。');
-    await UI.say(`そして いま、ゆうしゃの ちを ひく\nひとりの わかもの ${name}が\nルミナの おしろに よばれた――`);
+    await Story.prologue(name);
     UI.msgClose();
     await this.fadeTo(0);
     this.busy--;
-    await this.run(() => this.talkKing());
+    await this.run(() => Story.king());
     Save.store(H);
   },
 
@@ -865,7 +798,6 @@ const Game = {
       flag: (f) => !!(g.H && g.H.flags[f]),
       setFlag: (f) => { g.H.flags[f] = true; },
       shop: (l) => g.shop(l), inn: (p) => g.inn(p),
-      talkKing: () => g.talkKing(), talkGolem: () => g.talkGolem(), talkZarba: () => g.talkZarba(),
     };
   },
 
@@ -923,9 +855,11 @@ const Game = {
       if (n.def.mon) {
         const mo = MONSTERS[n.def.mon];
         const img = renderSprite(mo.spr, mo.pal);
-        const sc = n.def.mon === 'zarba' ? 2 : 1.25;
+        const sc = mo.field || 1.25;
         const w = img.width * sc, h = img.height * sc;
         ctx.drawImage(img, Math.round(nx - camX + (TS - w) / 2), Math.round(ny - camY + TS - h + bob), w, h);
+      } else if (n.def.tile) {
+        ctx.drawImage(tileCanvas(n.def.tile, m.theme, 0), n.x * TS - camX, n.y * TS - camY);
       } else {
         ctx.drawImage(personSprite(n.def.spr, n.dir, n.def.crown), Math.round(nx - camX), Math.round(ny - camY - 2 + bob));
       }

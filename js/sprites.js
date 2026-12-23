@@ -255,6 +255,78 @@ const SPR = {
     '......1111......',
     '................',
   ],
+  squid: [
+    '......1111......',
+    '....11222211....',
+    '...1222222221...',
+    '..122222222221..',
+    '..122222222221..',
+    '..126622226621..',
+    '..126122221621..',
+    '..122222222221..',
+    '...1222112221...',
+    '..122222222221..',
+    '.12312232232121.',
+    '.12112311321121.',
+    '121.1231.121.121',
+    '131.121..131.131',
+    '.1..131...1...1.',
+    '.....1..........',
+  ],
+  scorp: [
+    '......1111......',
+    '.....122221.....',
+    '....1211.121....',
+    '....121..1661...',
+    '....121...11....',
+    '.11.1221....11..',
+    '1221.1221..1221.',
+    '12.21122211.221.',
+    '1221122222211221',
+    '.11222222222211.',
+    '..126222222621..',
+    '.11222222222211.',
+    '1.12333333331.1.',
+    '..1.123333211..1',
+    '.1.1.111111.1...',
+    '....1......1....',
+  ],
+  mummy: [
+    '.....111111.....',
+    '....12222221....',
+    '...1222333221...',
+    '...1111111121...',
+    '...1611116121...',
+    '...1222222221...',
+    '....13322231....',
+    '..111222222111..',
+    '.12221333312221.',
+    '.12212222221221.',
+    '.12311333311321.',
+    '.12212222221221.',
+    '..11.133331.11..',
+    '....12211221....',
+    '....13311331....',
+    '...1221..1221...',
+  ],
+  eye: [
+    '1....1....1....1',
+    '.1...11..11...1.',
+    '..1.11111111.1..',
+    '...1222222221...',
+    '..122444444221..',
+    '.12244444444221.',
+    '1224446666444221',
+    '1224466116644221',
+    '1224466116644221',
+    '1224446666444221',
+    '.12244444444221.',
+    '..122444444221..',
+    '.1.1322222231.1.',
+    '1...13333331...1',
+    '...1.111111.1...',
+    '..1...1..1...1..',
+  ],
   crown: [
     '....8.8..8.8....',
     '....88888888....',
@@ -271,6 +343,10 @@ const PALS = {
   king:    { 1: '#1a1020', 2: '#f0c098', 3: '#f0f0f0', 4: '#c02840', 5: '#f0c040', 7: '#5a1020', 8: '#f0c040' },
   merchant:{ 1: '#1a1020', 2: '#f0b888', 3: '#2a2a2a', 4: '#c08a30', 5: '#7a4a10', 7: '#4a2a10' },
   sailor:  { 1: '#1a1020', 2: '#d8a070', 3: '#2a3a8a', 4: '#f0f0f0', 5: '#2a4ac0', 7: '#2a2a40' },
+  princess:{ 1: '#1a1020', 2: '#f8d8b8', 3: '#f0c850', 4: '#f0a0c0', 5: '#ffffff', 7: '#c06080' },
+  rio:     { 1: '#1a1020', 2: '#f0c090', 3: '#a03020', 4: '#607080', 5: '#e0e0f0', 7: '#3a3a4a' },
+  witch:   { 1: '#102040', 2: '#f4e0d8', 3: '#80c0e8', 4: '#c0e8f8', 5: '#4080c0', 7: '#305080' },
+  karna:   { 1: '#1a1020', 2: '#b87848', 3: '#181018', 4: '#e8d8b0', 5: '#20a090', 7: '#8a5a2a' },
   child:   { 1: '#1a1020', 2: '#f8d0a8', 3: '#e0a020', 4: '#e06030', 5: '#ffffff', 7: '#5a3010' },
   ghost:   { 1: '#203040', 2: '#c0e0f0', 3: '#a0c0e0', 4: '#e0f0ff', 5: '#a0c0e0', 7: '#80a0c0' },
 };
@@ -315,6 +391,13 @@ function personSprite(palName, dir, crown) {
 const THEMES = {
   town:  { wall: '#8a4a2a', wallHi: '#b86a3a', wallLo: '#4a2412', floor: '#c8a070', floorLo: '#a88050' },
   cave:  { wall: '#5a4a3a', wallHi: '#7a6a54', wallLo: '#2a2018', floor: '#3a3028', floorLo: '#2a221c' },
+  water: { wall: '#2a6078', wallHi: '#4a90a8', wallLo: '#103040', floor: '#305868', floorLo: '#204450' },
+  snow:  { wall: '#6a5a50', wallHi: '#e8f0f8', wallLo: '#3a302a', floor: '#b89878', floorLo: '#987858', ground: '#e8f0f8', groundLo: '#c0d0e4' },
+  sand:  { wall: '#b08848', wallHi: '#d8b068', wallLo: '#70501c', floor: '#c8a868', floorLo: '#a88848', ground: '#e0c878', groundLo: '#c8a858' },
+  ice:   { wall: '#5a90b8', wallHi: '#c0e8ff', wallLo: '#2a5070', floor: '#a0cce0', floorLo: '#80b0cc' },
+  fire:  { wall: '#5a2418', wallHi: '#a04020', wallLo: '#200808', floor: '#3a2420', floorLo: '#281410' },
+  dark:  { wall: '#3a2050', wallHi: '#6a3a8a', wallLo: '#140820', floor: '#241830', floorLo: '#180e20' },
+  abyss: { wall: '#101840', wallHi: '#4060c0', wallLo: '#040818', floor: '#181830', floorLo: '#404890' },
   tower: { wall: '#4a5470', wallHi: '#6a76a0', wallLo: '#222838', floor: '#3a2e4a', floorLo: '#2a2036' },
 };
 
@@ -333,12 +416,12 @@ function tileCanvas(ch, theme, frame) {
 
 function px(ctx, x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
 
-function drawGrass(ctx) {
-  px(ctx, 0, 0, 16, 16, '#4aa83a');
+function drawGrass(ctx, bg = '#4aa83a', lo = '#2e8a2a') {
+  px(ctx, 0, 0, 16, 16, bg);
   const r = rng(7);
   for (let i = 0; i < 6; i++) {
     const x = Math.floor(r() * 14), y = Math.floor(r() * 14) + 1;
-    px(ctx, x, y, 1, 2, '#2e8a2a'); px(ctx, x + 1, y + 1, 1, 1, '#2e8a2a');
+    px(ctx, x, y, 1, 2, lo); px(ctx, x + 1, y + 1, 1, 1, lo);
   }
 }
 function drawWater(ctx, frame) {
@@ -353,12 +436,14 @@ function drawTree(ctx) {
   px(ctx, 5, 3, 3, 3, '#3a9a3a'); px(ctx, 4, 5, 2, 2, '#3a9a3a');
   px(ctx, 3, 11, 10, 1, '#14501a');
 }
-function drawMountain(ctx) {
-  ctx.fillStyle = '#8a6a48';
+const SNOW = ['#e8f0f8', '#c0d0e4'], SAND = ['#e0c878', '#c8a858'];
+function drawSnowCap(ctx) { px(ctx, 5, 1, 6, 2, '#ffffff'); px(ctx, 3, 4, 3, 1, '#ffffff'); px(ctx, 9, 5, 4, 1, '#ffffff'); }
+function drawMountain(ctx, body = '#8a6a48', dark = '#5a4430', top = '#f0f0f0') {
+  ctx.fillStyle = body;
   for (let y = 2; y < 15; y++) { const w = Math.floor((y - 1) * 1.1); ctx.fillRect(8 - w / 2 - 1, y, w + 2, 1); }
-  ctx.fillStyle = '#5a4430';
+  ctx.fillStyle = dark;
   for (let y = 6; y < 15; y++) { const w = Math.floor((y - 5) * 0.8); ctx.fillRect(9, y, w, 1); }
-  px(ctx, 6, 2, 4, 2, '#f0f0f0'); px(ctx, 5, 4, 2, 1, '#f0f0f0'); px(ctx, 8, 4, 3, 1, '#f0f0f0');
+  px(ctx, 6, 2, 4, 2, top); px(ctx, 5, 4, 2, 1, top); px(ctx, 8, 4, 3, 1, top);
 }
 function drawWall(ctx, t) {
   px(ctx, 0, 0, 16, 16, t.wall);
@@ -377,9 +462,15 @@ function drawFloor(ctx, t) {
 
 function drawTile(ctx, ch, t, frame) {
   switch (ch) {
-    case '.': drawGrass(ctx); break;
+    case '.': drawGrass(ctx, t.ground, t.groundLo); break;
     case '~': drawWater(ctx, frame); break;
-    case 'T': case 't': drawGrass(ctx); drawTree(ctx); break;
+    case 'T': case 't': drawGrass(ctx, t.ground, t.groundLo); drawTree(ctx); if (t === THEMES.snow) drawSnowCap(ctx); break;
+    case '*': drawGrass(ctx, ...SNOW); break;
+    case 'F': drawGrass(ctx, ...SNOW); drawTree(ctx); drawSnowCap(ctx); break;
+    case 'A': drawGrass(ctx, ...SNOW); drawMountain(ctx); break;
+    case 'B': drawGrass(ctx, ...SAND); drawMountain(ctx, '#c09048', '#806020', '#e0b870'); break;
+    case 'E': drawGrass(ctx, '#504858', '#383040'); drawMountain(ctx, '#403048', '#201828', '#807088'); break;
+    case 'q': drawGrass(ctx, '#504858', '#383040'); break;
     case '^': drawGrass(ctx); drawMountain(ctx); break;
     case ',': {
       px(ctx, 0, 0, 16, 16, '#e0c878');
@@ -388,6 +479,11 @@ function drawTile(ctx, ch, t, frame) {
       break;
     }
     case '%': {
+      if (t === THEMES.fire) { // ようがん
+        px(ctx, 0, 0, 16, 16, '#d03808');
+        px(ctx, 2 + (frame ? 2 : 0), 3, 6, 2, '#ffb020'); px(ctx, 8 - (frame ? 2 : 0), 10, 6, 2, '#ffb020'); px(ctx, 11, 5, 2, 1, '#ffe080');
+        break;
+      }
       px(ctx, 0, 0, 16, 16, '#5a3a6a');
       ctx.fillStyle = '#7a4a8a';
       ctx.fillRect(2 + (frame ? 1 : 0), 3, 5, 2); ctx.fillRect(9 - (frame ? 1 : 0), 10, 5, 2);
@@ -420,8 +516,8 @@ function drawTile(ctx, ch, t, frame) {
       px(ctx, 2, 14, 12, 1, '#8a8a98');
       break;
     }
-    case 'M': { // 村
-      drawGrass(ctx);
+    case 'M': case 'm': case 'd': { // 村・雪の町・砂漠の町
+      if (ch === 'm') drawGrass(ctx, ...SNOW); else if (ch === 'd') drawGrass(ctx, ...SAND); else drawGrass(ctx);
       const house = (x, y, roof) => {
         px(ctx, x, y + 3, 6, 4, '#f0e0c0'); px(ctx, x - 1, y + 2, 8, 1, roof); px(ctx, x, y + 1, 6, 1, roof); px(ctx, x + 1, y, 4, 1, roof);
         px(ctx, x + 2, y + 5, 2, 2, '#6a3a1a');
@@ -442,6 +538,58 @@ function drawTile(ctx, ch, t, frame) {
       px(ctx, 10, 3, 2, 13, '#4a4a5a');
       break;
     }
+    case 'H': { // ほこら
+      drawGrass(ctx);
+      px(ctx, 2, 5, 12, 2, '#c0d8e8'); px(ctx, 4, 3, 8, 2, '#90b8d0'); px(ctx, 6, 2, 4, 1, '#90b8d0');
+      px(ctx, 3, 7, 2, 7, '#e0f0f8'); px(ctx, 11, 7, 2, 7, '#e0f0f8'); px(ctx, 5, 7, 6, 7, '#183848'); px(ctx, 7, 9, 2, 3, '#60e0ff');
+      px(ctx, 2, 14, 12, 1, '#90a8b8');
+      break;
+    }
+    case 'I': { // 氷の洞窟
+      drawGrass(ctx, ...SNOW); drawMountain(ctx, '#80b8e0', '#4a80b0');
+      px(ctx, 5, 9, 6, 6, '#08182a'); px(ctx, 6, 8, 4, 1, '#08182a');
+      break;
+    }
+    case 'P': { // 遺跡
+      drawGrass(ctx, ...SAND);
+      for (let y = 1; y < 15; y++) px(ctx, 8 - Math.ceil(y / 2), y, Math.ceil(y / 2) * 2, 1, y % 3 ? '#c89838' : '#906818');
+      px(ctx, 6, 10, 4, 5, '#201000');
+      break;
+    }
+    case 'V': { // 火山
+      drawGrass(ctx); drawMountain(ctx, '#6a3828', '#401810', '#ff6020');
+      px(ctx, 7, 4, 1, 4, '#ff9020'); px(ctx, 5, 10, 6, 5, '#100404'); px(ctx, 6, 9, 4, 1, '#100404');
+      break;
+    }
+    case 'D': { // やみの城
+      drawGrass(ctx, '#504858', '#383040');
+      px(ctx, 2, 6, 12, 9, '#201030'); px(ctx, 1, 2, 3, 13, '#301848'); px(ctx, 12, 2, 3, 13, '#301848'); px(ctx, 6, 0, 4, 8, '#301848');
+      px(ctx, 2, 5, 1, 2, '#ff3060'); px(ctx, 13, 5, 1, 2, '#ff3060'); px(ctx, 7, 3, 2, 2, '#ff3060'); px(ctx, 6, 10, 4, 5, '#000000');
+      break;
+    }
+    case 'N': // にじの橋
+      drawWater(ctx, frame);
+      ['#f05060', '#f0a040', '#f0e050', '#50d060', '#50a0f0', '#a060e0'].forEach((c, i) => px(ctx, 0, 2 + i * 2, 16, 2, c));
+      break;
+    case 'W': // じげんの うず
+      drawGrass(ctx, ...SNOW);
+      for (let i = 0; i < 6; i++) { const o = 7 - i; px(ctx, 8 - o, 8 - o + 1, o * 2, o * 2 - 1, ['#4020a0', '#8050f0', '#2010a0', '#60d0ff', '#101040', '#ffffff'][i]); }
+      break;
+    case 'Y': // すいしょう
+      drawFloor(ctx, t);
+      px(ctx, 4, 13, 8, 2, '#707088'); px(ctx, 5, 5, 6, 8, '#60c0f0'); px(ctx, 6, 3, 4, 2, '#60c0f0'); px(ctx, 7, 1, 2, 2, '#a0e8ff');
+      px(ctx, 6, 5, 2, 7, '#c0f4ff'); px(ctx, 10, 6, 1, 7, '#3080c0');
+      break;
+    case 'S': // 石像
+      drawFloor(ctx, t);
+      px(ctx, 4, 1, 8, 7, '#b89858'); px(ctx, 3, 2, 10, 6, '#d8b058'); px(ctx, 5, 3, 6, 4, '#e8d0a0'); px(ctx, 6, 4, 1, 1, '#102030'); px(ctx, 9, 4, 1, 1, '#102030');
+      px(ctx, 2, 8, 12, 5, '#c8a050'); px(ctx, 1, 13, 14, 2, '#806020');
+      break;
+    case 'J': // 石碑
+      drawFloor(ctx, t);
+      px(ctx, 3, 2, 10, 12, '#908878'); px(ctx, 4, 1, 8, 1, '#908878'); px(ctx, 2, 14, 12, 1, '#504838');
+      for (let y = 4; y < 12; y += 2) px(ctx, 5, y, 6, 1, '#403828');
+      break;
     // ===== 屋内 =====
     case '#': drawWall(ctx, t); break;
     case '_': drawFloor(ctx, t); break;
@@ -467,7 +615,7 @@ function drawTile(ctx, ch, t, frame) {
       break;
     }
     case 'f': {
-      drawGrass(ctx);
+      drawGrass(ctx, t.ground, t.groundLo);
       const r = rng(5);
       for (let i = 0; i < 4; i++) {
         const x = 2 + Math.floor(r() * 11), y = 2 + Math.floor(r() * 11);
