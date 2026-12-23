@@ -29,24 +29,53 @@ const ITEMS = {
 const ITEM_IDS = ['herb','herb2','ether','wing','key','stick','bronze','iron','steel','holy',
   'cloth','leather','chain','plate','holyarm','lshield','ishield','mshield'];
 
+// じゅもん。desc は せんたくちゅうの せつめい（こうかの すうちは abilityInfo が つけたす）
 const SPELLS = [
-  { id: 'cure',   name: 'キュア',     lv: 3,  mp: 3, type: 'heal',   pow: [24, 32],  field: true,  battle: true },
-  { id: 'flare',  name: 'フレア',     lv: 4,  mp: 2, type: 'attack', pow: [10, 15],  target: 'one', battle: true },
-  { id: 'return', name: 'リターン',   lv: 7,  mp: 6, type: 'return', field: true },
-  { id: 'blaze',  name: 'ブレイズ',   lv: 10, mp: 5, type: 'attack', pow: [16, 24],  target: 'all', battle: true },
-  { id: 'hicure', name: 'ハイキュア', lv: 13, mp: 7, type: 'heal',   pow: [85, 105], field: true,  battle: true },
-  { id: 'giga',   name: 'ギガフレア', lv: 17, mp: 9, type: 'attack', pow: [55, 70],  target: 'one', battle: true },
+  { id: 'cure',   name: 'キュア',     lv: 3,  mp: 3, type: 'heal',   pow: [24, 32],  field: true,  battle: true, desc: 'きずを いやす' },
+  { id: 'flare',  name: 'フレア',     lv: 4,  mp: 2, type: 'attack', pow: [10, 15],  target: 'one', battle: true, desc: 'ひのたまを ぶつける' },
+  { id: 'return', name: 'リターン',   lv: 7,  mp: 6, type: 'return', field: true, desc: 'ルミナの まちへ もどる（ちじょうのみ）' },
+  { id: 'blaze',  name: 'ブレイズ',   lv: 10, mp: 5, type: 'attack', pow: [16, 24],  target: 'all', battle: true, desc: 'ほのおの うずで つつむ' },
+  { id: 'hicure', name: 'ハイキュア', lv: 13, mp: 7, type: 'heal',   pow: [85, 105], field: true,  battle: true, desc: 'きずを おおきく いやす' },
+  { id: 'giga',   name: 'ギガフレア', lv: 17, mp: 9, type: 'attack', pow: [55, 70],  target: 'one', battle: true, desc: 'だいばくはつを おこす' },
 ];
 
+// とくぎ（こうげき力を つかうので、レベルや ぶきと いっしょに つよくなる）
+// type: attack | guard | charge | heal
+// target: one | all | random　rate: ダメージばいりつ　hits: かいすう　hit: めいちゅうりつ
+// breakDef: しゅびを さげる わりあい　drain: きゅうしゅうりつ　pierce: しゅび むし　ratio: かいふく（さいだいHP比）
+const SKILLS = [
+  { id: 'break',  name: 'よろいくだき',   lv: 5,  mp: 2,  type: 'attack', target: 'one', rate: 1, breakDef: 0.3, battle: true, desc: 'こうげきして しゅびりょくを さげる' },
+  { id: 'guard',  name: 'まもりのかまえ', lv: 6,  mp: 0,  type: 'guard',  battle: true, desc: 'このターン うける ダメージを 1/3に' },
+  { id: 'charge', name: 'ちからため',     lv: 9,  mp: 0,  type: 'charge', battle: true, desc: 'つぎの こうげき・とくぎが 2.5ばい' },
+  { id: 'double', name: 'れんぞくぎり',   lv: 12, mp: 3,  type: 'attack', target: 'one', rate: 0.75, hits: 2, battle: true, desc: 'すばやく 2かい きりつける' },
+  { id: 'sweep',  name: 'なぎはらい',     lv: 15, mp: 4,  type: 'attack', target: 'all', rate: 0.8, battle: true, desc: 'ぶきで まとめて なぎはらう' },
+  { id: 'pray',   name: 'いやしのいのり', lv: 20, mp: 10, type: 'heal',   ratio: 0.5, field: true, battle: true, desc: 'さいだいHPの はんぶんを かいふく' },
+  { id: 'drain',  name: 'ドレインぎり',   lv: 25, mp: 6,  type: 'attack', target: 'one', rate: 1.2, drain: 0.5, battle: true, desc: 'ダメージの はんぶん HPを すいとる' },
+  { id: 'gamble', name: 'いちかばちか',   lv: 30, mp: 4,  type: 'attack', target: 'one', rate: 3, hit: 0.5, battle: true, desc: '3ばいの いちげき。はんぶんは はずれる' },
+  { id: 'meteor', name: 'りゅうせいざん', lv: 40, mp: 12, type: 'attack', target: 'random', rate: 0.9, hits: 4, battle: true, desc: 'ながれぼしのように 4かい きる' },
+  { id: 'light',  name: 'ひかりのつるぎ', lv: 60, mp: 20, type: 'attack', target: 'all', rate: 2, pierce: true, battle: true, desc: 'しゅびを むしする ひかりの おうぎ' },
+];
+
+// じゅもん・とくぎの せつめい（kind: しゅるい・たいしょう・つかえる ばしょ）
+function abilityInfo(a) {
+  const type = { heal: 'かいふく', attack: 'こうげき', return: 'いどう', guard: 'ぼうぎょ', charge: 'きょうか' }[a.type];
+  const target = { one: 'てき1たい', all: 'てきぜんたい', random: 'てきランダム' }[a.target] || 'じぶん';
+  const place = a.field && a.battle ? 'いつでも' : a.battle ? 'せんとうのみ' : 'いどうのみ';
+  const pow = a.pow ? `（${a.type === 'heal' ? 'HP' : 'ダメージ'} ${a.pow[0]}～${a.pow[1]}）` : '';
+  return { kind: `${type}・${target}・${place}`, desc: a.desc + pow };
+}
+
 // レベルごとの能力
-const MAX_LV = 30;
+const MAX_LV = 99;
+const MAX_STATS = { mhp: 9999, mmp: 999, str: 999, agi: 999 }; // ステータスの じょうげん
 function heroBase(lv) {
   const n = lv - 1;
+  const cap = (k, v) => Math.min(MAX_STATS[k], Math.floor(v));
   return {
-    mhp: Math.floor(15 + 7.5 * n + 0.25 * n * n),
-    mmp: Math.floor(2 + 3.2 * n),
-    str: Math.floor(5 + 2.6 * n),
-    agi: Math.floor(4 + 2.2 * n),
+    mhp: cap('mhp', 15 + 7.5 * n + 0.25 * n * n),
+    mmp: cap('mmp', 2 + 3.2 * n),
+    str: cap('str', 5 + 2.6 * n),
+    agi: cap('agi', 4 + 2.2 * n),
   };
 }
 function expForLevel(lv) { return lv <= 1 ? 0 : Math.floor(7 * Math.pow(lv - 1, 2.2)); }
@@ -127,13 +156,16 @@ const CHEAT_CODE = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right'
 const CHEATS = [
   { flag: 'cheatStats',  name: 'ステータス カンスト' },
   { flag: 'cheatExp',    name: 'けいけんち 100ばい' },
-  { flag: 'cheatSpells', name: 'ぜんじゅもん しゅうとく' },
+  { flag: 'cheatSpells', name: 'ぜんじゅもん・とくぎ' },
+  { action: 'gold',      name: 'しょじきん MAX' }, // オン・オフではなく 1かいきり
 ];
-const CHEAT_STATS = { mhp: 999, mmp: 999, str: 255, agi: 255 };
 const CHEAT_EXP_RATE = 100;
 const MAX_EXP = 999999;
+const MAX_GOLD = 999999;
 
-function knownSpells(H) {
+function known(H, list) {
   const lv = levelForExp(H.exp);
-  return SPELLS.filter(sp => H.flags.cheatSpells || sp.lv <= lv);
+  return list.filter(a => H.flags.cheatSpells || a.lv <= lv);
 }
+const knownSpells = (H) => known(H, SPELLS);
+const knownSkills = (H) => known(H, SKILLS);

@@ -84,9 +84,10 @@ const UI = (() => {
 
   // ---------- メニュー ----------
   // items: 文字列 または {label, right, disabled}
+  // tapSelect: タップ1かいめは カーソルいどう、2かいめで けってい（せつめいを よめるように）
   function menu(opts) {
     const { x, y, w, title, cols = 1 } = opts;
-    const el = box(x, y, w, opts.h || null, 'menu');
+    const el = box(x, y, w, opts.h || null, 'menu' + (opts.cls ? ' ' + opts.cls : ''));
     if (title) { const t = document.createElement('div'); t.className = 'title'; t.textContent = title; el.appendChild(t); }
     const list = document.createElement('div'); list.className = 'list';
     list.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
@@ -106,7 +107,10 @@ const UI = (() => {
           d.addEventListener('click', (e) => {
             e.stopPropagation();
             if (!resolver || top() !== h) return;
-            idx = i; draw(); pick(i);
+            const moved = idx !== i;
+            idx = i; draw();
+            if (opts.tapSelect && moved) { if (opts.onMove) opts.onMove(i); return; }
+            pick(i);
           });
           list.appendChild(d);
         });
@@ -156,6 +160,20 @@ const UI = (() => {
     m.close();
     return i;
   }
+  // じゅもん・とくぎの せんたく。カーソルの あっている ものの せつめいを したに だす
+  async function pickAbility(title, list, mp, place) {
+    const info = box(12, 324, 456, 84, 'ability');
+    const show = (i) => {
+      const a = list[i], d = abilityInfo(a);
+      info.innerHTML = `<div class="row"><span class="kind">${d.kind}</span><span>MP ${a.mp}/${mp}</span></div><div>${d.desc}</div>`;
+    };
+    const i = await pick({
+      x: 12, y: 132, w: 456, h: 188, cols: 2, title, tapSelect: true, onMove: show,
+      items: list.map(a => ({ label: a.name, right: a.mp, disabled: !a[place] || a.mp > mp })),
+    });
+    info.remove();
+    return i;
+  }
   async function yesno(x = 340, y = 190) {
     return (await pick({ x, y, w: 120, items: ['はい', 'いいえ'] })) === 0;
   }
@@ -189,5 +207,5 @@ const UI = (() => {
   // 画面タップ = A（メッセージ送り）
   function tapToAdvance() { const h = top(); if (h && h.msg) h.key('a'); }
 
-  return { init, box, say, waitKey, pushHandler: push, handleRemove: pop, msgClose, menu, pick, yesno, form, handle, busy, clearAll, wait, tapToAdvance, top };
+  return { init, box, say, waitKey, pushHandler: push, handleRemove: pop, msgClose, menu, pick, pickAbility, yesno, form, handle, busy, clearAll, wait, tapToAdvance, top };
 })();

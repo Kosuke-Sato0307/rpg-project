@@ -10,7 +10,7 @@ const GAME_TITLE = 'ひかりの ゆうしゃ';
 
 function heroStats(H) {
   const lv = levelForExp(H.exp);
-  const b = H.flags.cheatStats ? CHEAT_STATS : heroBase(lv);
+  const b = H.flags.cheatStats ? MAX_STATS : heroBase(lv);
   return {
     lv, ...b,
     atk: b.str + (H.weapon ? ITEMS[H.weapon].atk : 0),
@@ -35,6 +35,7 @@ const Game = {
   saveSettings() { localStorage.setItem('rpg-settings', JSON.stringify(this.settings)); },
 
   // ---------- 持ち物 ----------
+  addGold(n) { this.H.gold = Math.min(MAX_GOLD, this.H.gold + n); },
   count(id) { const it = this.H.items.find(i => i.id === id); return it ? it.n : 0; },
   addItem(id, n = 1) {
     const it = this.H.items.find(i => i.id === id);
@@ -263,7 +264,7 @@ const Game = {
     Sfx.play('chest');
     if (c.gold) {
       H.chests[c.id] = true;
-      H.gold += c.gold;
+      this.addGold(c.gold);
       await UI.say(`${H.name}は たからばこを あけた！\n${c.gold}ゴールドを てにいれた！`);
     } else {
       const it = ITEMS[c.item];
@@ -370,7 +371,7 @@ const Game = {
           this.equip(id);
           if (old) {
             await UI.say(`${ITEMS[old].name}を ${Math.floor(ITEMS[old].price / 2)}Gで ひきとろうか？`, { wait: false });
-            if (await UI.yesno()) { this.removeItem(old); H.gold += Math.floor(ITEMS[old].price / 2); }
+            if (await UI.yesno()) { this.removeItem(old); this.addGold(Math.floor(ITEMS[old].price / 2)); }
           }
           await UI.say(`${it.name}を そうびした！`);
         }
@@ -389,7 +390,7 @@ const Game = {
       if (i < 0) return;
       const it = sellable[i], price = Math.floor(ITEMS[it.id].price / 2);
       await UI.say(`${ITEMS[it.id].name}なら ${price}Gで かいとろう。\nいいかね？`, { wait: false });
-      if (await UI.yesno()) { this.removeItem(it.id); H.gold += price; Sfx.play('chest'); }
+      if (await UI.yesno()) { this.removeItem(it.id); this.addGold(price); Sfx.play('chest'); }
     }
   },
   async inn(price) {
@@ -421,7 +422,7 @@ const Game = {
       await UI.say('おう「もんを ひらく ひかりのかぎは\nきたの やまの どうくつの\nおくふかくに あると つたわる。」');
       await UI.say(`おう「${H.name}よ、たのんだぞ！\nこれは わずかだが たびの しきんじゃ。」`);
       Sfx.play('chest');
-      H.gold += 60;
+      this.addGold(60);
       await UI.say(`${H.name}は 60ゴールドを うけとった！`);
       await UI.say('おう「つかれたら まちの やどやで やすむのじゃ。\nわしに はなしかければ\nぼうけんの きろくも つけてやろう。」');
       H.flags.king = true;
@@ -500,18 +501,18 @@ const Game = {
 
   // ---------- フィールドメニュー ----------
   async fieldMenu() {
-    const main = UI.menu({ x: 316, y: 12, w: 152, items: ['じゅもん', 'どうぐ', 'そうび', 'つよさ', 'システム'] });
+    const main = UI.menu({ x: 316, y: 12, w: 152, items: ['じゅもん', 'とくぎ', 'どうぐ', 'そうび', 'つよさ', 'システム'] });
     this.showStatus(true);
     try {
       for (;;) {
         const c = await main.choose();
         if (c < 0) return;
         let close = false;
-        if (c === 0) close = await this.menuSpell();
-        else if (c === 1) close = await this.menuItem();
-        else if (c === 2) await this.menuEquip();
-        else if (c === 3) await this.menuStatus();
-        else if (c === 4) close = await this.menuSystem();
+        if (c === 0 || c === 1) close = await this.menuAbility(c === 0);
+        else if (c === 2) close = await this.menuItem();
+        else if (c === 3) await this.menuEquip();
+        else if (c === 4) await this.menuStatus();
+        else if (c === 5) close = await this.menuSystem();
         UI.msgClose();
         this.showStatus(true);
         if (close) return;
@@ -519,24 +520,26 @@ const Game = {
     } finally { main.close(); }
   },
 
-  async menuSpell() {
+  async menuAbility(isSpell) {
     const H = this.H, s = heroStats(H);
-    const spells = knownSpells(H);
-    if (!spells.length) { await UI.say('まだ じゅもんを おぼえていない。'); return false; }
-    const i = await UI.pick({ x: 200, y: 60, w: 240, title: 'じゅもん', items: spells.map(sp => ({ label: sp.name, right: sp.mp, disabled: !sp.field || sp.mp > H.mp })) });
+    const title = isSpell ? 'じゅもん' : 'とくぎ';
+    const list = isSpell ? knownSpells(H) : knownSkills(H);
+    if (!list.length) { await UI.say(`まだ ${title}を おぼえていない。`); return false; }
+    const i = await UI.pickAbility(title, list, H.mp, 'field');
     if (i < 0) return false;
-    const sp = spells[i];
-    if (!sp.field) { await UI.say('ここでは つかえない！'); return false; }
-    if (sp.mp > H.mp) { await UI.say('MPが たりない！'); return false; }
-    if (sp.type === 'return' && this.mapId !== 'world') { await UI.say(`${H.name}は ${sp.name}の じゅもんを となえた！\nしかし てんじょうに さえぎられた！`); H.mp -= sp.mp; return false; }
-    H.mp -= sp.mp;
+    const ab = list[i];
+    const cast = isSpell ? `${H.name}は ${ab.name}の じゅもんを となえた！` : `${H.name}の ${ab.name}！`;
+    if (!ab.field) { await UI.say('ここでは つかえない！'); return false; }
+    if (ab.mp > H.mp) { await UI.say('MPが たりない！'); return false; }
+    if (ab.type === 'return' && this.mapId !== 'world') { await UI.say(`${cast}\nしかし てんじょうに さえぎられた！`); H.mp -= ab.mp; return false; }
+    H.mp -= ab.mp;
     Sfx.play('spell');
-    await UI.say(`${H.name}は ${sp.name}の じゅもんを となえた！`);
-    if (sp.type === 'heal') {
-      const v = Math.min(s.mhp - H.hp, rand(sp.pow[0], sp.pow[1]));
+    await UI.say(cast);
+    if (ab.type === 'heal') {
+      const v = Math.min(s.mhp - H.hp, ab.ratio ? Math.floor(s.mhp * ab.ratio) : rand(ab.pow[0], ab.pow[1]));
       H.hp += v; Sfx.play('heal');
       await UI.say(`${H.name}の HPが ${v} かいふくした！`, { append: true });
-    } else if (sp.type === 'return') {
+    } else if (ab.type === 'return') {
       UI.msgClose();
       await this.gotoMap('world', 9, 24, 'down');
       return true;
@@ -627,13 +630,14 @@ const Game = {
   async menuCheat() {
     const H = this.H;
     Sfx.play('lvup');
-    const items = () => [...CHEATS.map(c => ({ label: c.name, right: H.flags[c.flag] ? 'オン' : 'オフ' })), 'とじる'];
+    const items = () => [...CHEATS.map(c => ({ label: c.name, right: c.action ? (H.gold >= MAX_GOLD ? 'MAX' : 'じっこう') : H.flags[c.flag] ? 'オン' : 'オフ' })), 'とじる'];
     const m = UI.menu({ x: 50, y: 120, w: 380, title: 'うらコマンド', items: items() });
     for (;;) {
       const i = await m.choose();
       if (i < 0 || i >= CHEATS.length) break;
-      const { flag } = CHEATS[i];
-      H.flags[flag] = !H.flags[flag];
+      const { flag, action } = CHEATS[i];
+      if (action === 'gold') { this.addGold(MAX_GOLD); Sfx.play('chest'); }
+      else H.flags[flag] = !H.flags[flag];
       if (flag === 'cheatStats') {
         const s = heroStats(H);
         // オンなら ぜんかい、オフなら もとの さいだいちまでに もどす

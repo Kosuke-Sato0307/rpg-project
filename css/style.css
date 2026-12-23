@@ -53,6 +53,10 @@ body.touch #help { display: none; }
 .small { font-size: 18px; }
 .stat { font-size: 18px; line-height: 1.3; }
 .enemylist { font-size: 20px; }
+.menu.cmd { font-size: 20px; line-height: 24px; }
+.menu .list { column-gap: 8px; }
+.ability { font-size: 18px; }
+.ability .kind { color: #ffe070; }
 
 .logo { text-align: center; background: transparent; border: none; box-shadow: none; }
 .logo .big { font-size: 42px; white-space: nowrap; color: #ffd040; text-shadow: 3px 3px 0 #a02000, -1px -1px 0 #000; letter-spacing: 4px; }

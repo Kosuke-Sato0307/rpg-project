@@ -25,7 +25,7 @@ const Battle = {
     const H = Game.H;
     const enemies = ids.map((id) => {
       const m = MONSTERS[id];
-      return { id, m, name: m.name, hp: m.hp, alive: true, blink: 0, alpha: 1 };
+      return { id, m, name: m.name, hp: m.hp, def: m.def, alive: true, blink: 0, alpha: 1 };
     });
     // 同じ名前には A B C をつける
     const cnt = {};
@@ -33,7 +33,7 @@ const Battle = {
     const seen = {};
     enemies.forEach(e => { if (cnt[e.m.name] > 1) { seen[e.m.name] = (seen[e.m.name] || 0) + 1; e.name = e.m.name + 'ABC'[seen[e.m.name] - 1]; } });
 
-    const bs = this.state = { enemies, shake: 0, flash: 0, bg: opts.bg || Game.battleBg(), intro: 1, boss: !!opts.boss };
+    const bs = this.state = { enemies, shake: 0, flash: 0, bg: opts.bg || Game.battleBg(), intro: 1, boss: !!opts.boss, charged: false, guard: false };
     Game.mode = 'battle';
     Sfx.play('encounter');
     const status = UI.box(12, 10, 136, null, 'status');
@@ -73,7 +73,10 @@ const Battle = {
       // ----- 行動順 -----
       const s = heroStats(H);
       const order = [];
-      if (act) order.push({ who: 'hero', act, spd: s.agi * (0.6 + Math.random() * 0.6) });
+      bs.guard = false;
+      // まもりの かまえは かならず さいしょに うごく
+      if (act && act.sk && act.sk.type === 'guard') order.push({ who: 'hero', act, spd: Infinity });
+      else if (act) order.push({ who: 'hero', act, spd: s.agi * (0.6 + Math.random() * 0.6) });
       for (const e of alive()) {
         order.push({ who: e, spd: e.m.agi * (0.6 + Math.random() * 0.6) });
         if (e.m.twice && Math.random() < e.m.twice) order.push({ who: e, spd: e.m.agi * Math.random() * 0.5 });
@@ -108,7 +111,7 @@ const Battle = {
         await sayWait(opts.winMsg || 'まものたちを やっつけた！');
         if (exp) await say(`${exp}ポイントの けいけんちを かくとく！`);
         if (gold) await say(`${gold}ゴールドを てにいれた！`);
-        H.gold = Math.min(999999, H.gold + gold);
+        Game.addGold(gold);
         await this.gainExp(H, exp, sayWait);
         drawStatus();
       }
@@ -120,7 +123,7 @@ const Battle = {
   },
 
   async gainExp(H, exp, sayWait) {
-    const before = heroStats(H), known = knownSpells(H);
+    const before = heroStats(H), spells = knownSpells(H), skills = knownSkills(H);
     H.exp = Math.min(MAX_EXP, H.exp + exp);
     const after = heroStats(H);
     if (after.lv > before.lv) {
@@ -135,7 +138,10 @@ const Battle = {
       H.mp = Math.min(after.mmp, H.mp + (after.mmp - before.mmp));
       if (ups.length) await UI.say(ups.join('\n'), { append: true });
       for (const sp of knownSpells(H)) {
-        if (!known.includes(sp)) await sayWait(`${sp.name}の じゅもんを おぼえた！`);
+        if (!spells.includes(sp)) await sayWait(`${sp.name}の じゅもんを おぼえた！`);
+      }
+      for (const sk of knownSkills(H)) {
+        if (!skills.includes(sk)) await sayWait(`とくぎ「${sk.name}」を おぼえた！`);
       }
     }
   },
@@ -145,28 +151,28 @@ const Battle = {
     const grp = {};
     alive().forEach(e => { grp[e.m.name] = (grp[e.m.name] || 0) + 1; });
     list.innerHTML = Object.entries(grp).map(([n, c]) => `<div class="row"><span>${n}</span><span>${c}ひき</span></div>`).join('');
-    const cmd = UI.menu({ x: 12, y: 282, w: 152, h: 124, items: ['たたかう', 'じゅもん', 'どうぐ', 'にげる'], cancel: false });
+    const cmd = UI.menu({ x: 12, y: 264, w: 152, h: 142, cls: 'cmd', items: ['たたかう', 'じゅもん', 'とくぎ', 'どうぐ', 'にげる'], cancel: false });
     try {
       for (;;) {
         const c = await cmd.choose();
         if (c === 0) {
           const t = await this.target(alive);
           if (t) return { type: 'attack', target: t };
-        } else if (c === 1) {
-          const spells = knownSpells(H);
-          if (!spells.length) { await this.note('まだ じゅもんを おぼえていない。'); continue; }
-          const i = await UI.pick({ x: 172, y: 150, w: 230, title: 'じゅもん', items: spells.map(sp => ({ label: sp.name, right: sp.mp, disabled: !sp.battle || sp.mp > H.mp })) });
+        } else if (c === 1 || c === 2) {
+          const isSpell = c === 1, title = isSpell ? 'じゅもん' : 'とくぎ';
+          const list = isSpell ? knownSpells(H) : knownSkills(H);
+          if (!list.length) { await this.note(`まだ ${title}を おぼえていない。`); continue; }
+          const i = await UI.pickAbility(title, list, H.mp, 'battle');
           if (i < 0) continue;
-          const sp = spells[i];
-          if (!sp.battle) { await this.note('ここでは つかえない！'); continue; }
-          if (sp.mp > H.mp) { await this.note('MPが たりない！'); continue; }
-          if (sp.type === 'attack' && sp.target === 'one') {
-            const t = await this.target(alive);
-            if (!t) continue;
-            return { type: 'spell', sp, target: t };
+          const ab = list[i], act = isSpell ? { type: 'spell', sp: ab } : { type: 'skill', sk: ab };
+          if (!ab.battle) { await this.note('ここでは つかえない！'); continue; }
+          if (ab.mp > H.mp) { await this.note('MPが たりない！'); continue; }
+          if (ab.target === 'one') {
+            act.target = await this.target(alive);
+            if (!act.target) continue;
           }
-          return { type: 'spell', sp };
-        } else if (c === 2) {
+          return act;
+        } else if (c === 3) {
           const items = H.items.filter(it => ITEMS[it.id].type === 'use');
           if (!items.length) { await this.note('つかえる どうぐを もっていない。'); continue; }
           const i = await UI.pick({ x: 172, y: 120, w: 280, title: 'どうぐ', items: items.map(it => ({ label: ITEMS[it.id].name, right: '×' + it.n, disabled: !!ITEMS[it.id].noBattle })) });
@@ -174,7 +180,7 @@ const Battle = {
           const it = items[i];
           if (ITEMS[it.id].noBattle) { await this.note('せんとうちゅうは つかえない！'); continue; }
           return { type: 'item', id: it.id };
-        } else if (c === 3) {
+        } else if (c === 4) {
           return { type: 'run' };
         }
       }
@@ -207,23 +213,87 @@ const Battle = {
     }
   },
 
+  // ちからためを つかいきって ダメージばいりつを かえす
+  useCharge() {
+    const r = this.state.charged ? 2.5 : 1;
+    this.state.charged = false;
+    return r;
+  },
+
+  // ぶきでの 1げき。あたえた ダメージを かえす
+  async strike(H, t, rate, say, pierce) {
+    const d = Math.floor(calcDamage(heroStats(H).atk, pierce ? 0 : t.def) * rate);
+    if (d <= 0) { Sfx.play('miss'); await say(`ミス！ ${t.name}に ダメージを あたえられない！`); return 0; }
+    const dealt = Math.min(d, t.hp);
+    await this.hitEnemy(t, d, say);
+    return dealt;
+  },
+
+  async skillAct(H, sk, target, alive, say, drawStatus) {
+    const s = heroStats(H);
+    H.mp -= sk.mp; drawStatus();
+    if (sk.type === 'guard') {
+      this.state.guard = true;
+      await say(`${H.name}は まもりを かためた！`);
+    } else if (sk.type === 'charge') {
+      this.state.charged = true;
+      Sfx.play('lvup');
+      await say(`${H.name}は ちからを ためた！`);
+    } else if (sk.type === 'heal') {
+      const v = Math.min(s.mhp - H.hp, Math.floor(s.mhp * sk.ratio));
+      await say(`${H.name}の ${sk.name}！`);
+      H.hp += v; drawStatus();
+      Sfx.play('heal');
+      await say(`${H.name}の HPが ${v} かいふくした！`);
+    } else if (sk.type === 'attack') {
+      await say(`${H.name}の ${sk.name}！`);
+      const rate = sk.rate * this.useCharge();
+      if (sk.hit && Math.random() >= sk.hit) {
+        Sfx.play('miss');
+        await say('しかし こうげきは はずれた！');
+        return;
+      }
+      if (sk.target === 'all') {
+        for (const t of alive()) await this.strike(H, t, rate, say, sk.pierce);
+        return;
+      }
+      for (let i = 0; i < (sk.hits || 1) && alive().length; i++) {
+        // ねらった てきを たおしたら のこりは べつの てきへ
+        const t = target && target.alive ? target : pickOne(alive());
+        const d = await this.strike(H, t, rate, say, sk.pierce);
+        if (sk.drain && d) {
+          const v = Math.min(s.mhp - H.hp, Math.ceil(d * sk.drain));
+          H.hp += v; drawStatus();
+          if (v) { Sfx.play('heal'); await say(`${H.name}は HPを ${v} すいとった！`); }
+        }
+        if (sk.breakDef && t.alive) {
+          // もとの しゅびの 4わりまで さがる
+          const def = Math.max(Math.floor(t.m.def * 0.4), t.def - Math.ceil(t.m.def * sk.breakDef));
+          await say(def < t.def ? `${t.name}の しゅびりょくが さがった！` : `${t.name}の しゅびは もう さがらない！`);
+          t.def = def;
+        }
+      }
+    }
+  },
+
   async heroAct(H, act, enemies, alive, say, drawStatus) {
     const s = heroStats(H);
     const retarget = (t) => (t && t.alive) ? t : pickOne(alive());
     if (act.type === 'attack') {
       const t = retarget(act.target);
+      const rate = this.useCharge();
       await say(`${H.name}の こうげき！`);
       if (Math.random() < 1 / 32) {
         Sfx.play('crit');
         await say('かいしんの いちげき！！');
-        await this.hitEnemy(t, Math.floor(s.atk * (0.9 + Math.random() * 0.2)), say);
+        await this.hitEnemy(t, Math.floor(s.atk * (0.9 + Math.random() * 0.2) * rate), say);
       } else if (Math.random() < 1 / 40) {
         await say(`${t.name}は すばやく みを かわした！`);
       } else {
-        const d = calcDamage(s.atk, t.m.def);
-        if (d <= 0) { Sfx.play('miss'); await say(`ミス！ ${t.name}に ダメージを あたえられない！`); }
-        else await this.hitEnemy(t, d, say);
+        await this.strike(H, t, rate, say);
       }
+    } else if (act.type === 'skill') {
+      await this.skillAct(H, act.sk, act.target, alive, say, drawStatus);
     } else if (act.type === 'spell') {
       const sp = act.sp;
       H.mp -= sp.mp; drawStatus();
@@ -282,6 +352,7 @@ const Battle = {
       }
       dmg = calcDamage(e.m.atk, s.def);
     }
+    if (this.state.guard) dmg = Math.floor(dmg / 3);
     if (dmg <= 0) { Sfx.play('miss'); await say(`${H.name}は ダメージを うけない！`); return; }
     H.hp = Math.max(0, H.hp - dmg);
     this.state.shake = 300;
