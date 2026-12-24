@@ -113,6 +113,8 @@ const Game = {
     const ch = mapTile(this.map, x, y, this.H.flags);
     return BLOCK.has(ch);
   },
+  // うらコマンド「かべ とおりぬけ」。かべの なかで オフに しても、ゆかに でるまでは うごける
+  canPassWalls() { return !!this.H.flags.cheatWalk || this.blocked(this.H.x, this.H.y); },
   async gotoMap(id, x, y, dir) {
     await this.fadeTo(1);
     this.setMap(id);
@@ -238,13 +240,15 @@ const Game = {
       return;
     }
     const ch = mapTile(m, nx, ny, H.flags);
-    if (ch === 'G') { this.run(() => Story.gate()); return; }
+    const pass = this.canPassWalls();
+    // もんを ひらける ときは とおりぬけずに ひらく
+    if (ch === 'G' && (!pass || H.flags.drop)) { this.run(() => Story.gate()); return; }
     const npc = this.npcAt(nx, ny);
     if (npc) {
       if (npc.def.mon) this.run(() => npc.def.talk(this.api));
       return;
     }
-    if (BLOCK.has(ch)) return;
+    if (BLOCK.has(ch) && !pass) return;
     this.mv = { fx: H.x, fy: H.y, tx: nx, ty: ny, t: 0 };
   },
 

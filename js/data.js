@@ -278,7 +278,7 @@ const ENCOUNTERS = {
 // フラグ（セーブ用の順番。追加は末尾へ）
 const FLAG_IDS = ['king', 'golem', 'gate', 'clear', 'elder', 'cheatStats', 'cheatExp', 'cheatSpells',
   'quest', 'drop', 'rio1', 'princess', 'rio2', 'dark', 'sailed', 'izel', 'pharaoh', 'dragon', 'shadow', 'final', 'star',
-  'quiz', 'rioGift', 'vMinato', 'vNorden', 'vSandra'];
+  'quiz', 'rioGift', 'vMinato', 'vNorden', 'vSandra', 'cheatWalk'];
 
 // うらコマンド（テスト用）。「つよさ」の がめんで CHEAT_CODE を いれると ひらく。
 // オン・オフは フラグとして セーブデータに のこる。
@@ -287,6 +287,7 @@ const CHEATS = [
   { flag: 'cheatStats',  name: 'ステータス カンスト' },
   { flag: 'cheatExp',    name: 'けいけんち 100ばい' },
   { flag: 'cheatSpells', name: 'ぜんじゅもん・とくぎ' },
+  { flag: 'cheatWalk',   name: 'かべ とおりぬけ' },
   { action: 'gold',      name: 'しょじきん MAX' }, // オン・オフではなく 1かいきり
 ];
 const CHEAT_EXP_RATE = 100;
