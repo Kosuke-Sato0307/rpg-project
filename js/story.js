@@ -82,6 +82,11 @@ const Story = {
     UI.msgClose();
     return (await Game.encounter([mon], { boss: true, intro, winMsg })) === 'win';
   },
+  // まほうじん（マップの circles）が あらわれたことを つたえる
+  async circle() {
+    Sfx.play('spell');
+    await this.say(null, 'ゆかに まほうじんが\nうかびあがった！\nのると ダンジョンの そとへ\nでられるようだ。');
+  },
   async crystal() {
     await this.say(null, 'すいしょうが やさしく ひかっている。');
     this.heal(); Sfx.play('heal');
@@ -161,6 +166,7 @@ const Story = {
     this.set('golem');
     await this.say(null, '「ゴゴ……みごと……\nかぎを……たくす……\nかなしき きしを……すくえ……」',
       'いしの きょじんは くずれおちた。\nおくへの みちが ひらけた！');
+    await this.circle();
   },
   async serenaCave() {
     const H = Game.H;
@@ -217,7 +223,7 @@ const Story = {
     if (!await UI.yesno()) return this.say('ふなのり', 'きが かわったら よんでくれ。');
     UI.msgClose();
     Sfx.play('stairs');
-    await Game.gotoMap('norden', 15, 11, 'down');
+    await Game.gotoMap('norden', 15, 10, 'up');
     if (st === 9) {
       this.set('sailed');
       await this.say(null, 'いくつもの よるを こえ\nふねは ゆきの たいりくに\nたどりついた……');
@@ -240,10 +246,11 @@ const Story = {
     const early = this.stage() < 5;
     this.set('drop');
     await this.say(null, 'うみの ぬしの からだから\nくろい かけらが こぼれおち\nきえていった……');
-    if (!early) return;
+    if (!early) return this.circle();
     Sfx.play('spell');
     await this.say(null, 'かぎを いずみに ひたすと\nまばゆい ひかりが あふれた！\nひかりのかぎが かがやきを\nとりもどした！',
       'どこからか こえが きこえる……\n「わたしは ルーナ……\nどうか ザルバを……\nかれを ひとりに しないで……」');
+    await this.circle();
   },
 
   // --- とう ---
@@ -351,6 +358,7 @@ const Story = {
       'これを もっていって。\nあなたの たびを\nこおりが まもるように。');
     Sfx.play('chest');
     await this.say(null, 'こおりの しるしを\nてにいれた！\nさばくの すなあらしを\nしずめる ちからを かんじる。');
+    await this.circle();
     await this.chapter('だい5しょう', 'すなに ねむる しんじつ');
   },
   async izelTown() {
@@ -410,6 +418,7 @@ const Story = {
     Sfx.play('chest');
     await this.say(null, 'すなの しるしを てにいれた！\nかざんの ねっきから\nみを まもる ちからを かんじる。');
     await this.say('セト', 'おくの いしぶみを よむがよい。\nわすれられた きしの\nものがたりを……');
+    await this.circle();
     await this.chapter('だい6しょう', 'なげきの りゅう');
   },
   async mural() {
@@ -432,6 +441,7 @@ const Story = {
     await this.quake();
     await this.say(null, '3つの しるしが かがやき\nそらへ まいあがった！\nきたの うみに にじの はしが\nかかっていく……');
     this.set('dragon');
+    await this.circle();
     await this.chapter('だい7しょう', 'やみの しろ');
   },
 
@@ -461,6 +471,7 @@ const Story = {
     await this.say('かげ', '……それでも すすむのか。\nなら おれも つれていけ。\nこわさを しっている ものが\nいちばん つよいんだ。');
     this.set('shadow');
     await this.say(null, `かげは ${H.name}の\nなかへ きえていった。`);
+    await this.circle();
   },
   async serenaCaught() {
     await this.say(null, 'セレナは やみの くさりに\nとらわれている！');
@@ -541,5 +552,6 @@ const Story = {
     await this.card(`<div class="big">～ しんの おわり ～</div>
       <p>${esc(H.name)}は<br>すべての ゆうしゃを こえた。</p>
       <p>レベル ${heroStats(H).lv}　プレイじかん ${this.playTime()}</p>`);
+    await this.circle();
   },
 };

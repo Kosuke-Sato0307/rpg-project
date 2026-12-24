@@ -98,6 +98,16 @@ const Game = {
     }));
   },
   npcAt(x, y) { return this.npcs.find(n => (n.x === x && n.y === y) || (n.mv && n.mv.tx === x && n.mv.ty === y)); },
+  // ボスを たおすと あらわれる、そとへ でる まほうじん
+  circleAt(x, y) { return (this.map.circles || []).find(c => c.x === x && c.y === y && this.H.flags[c.flag]); },
+  async useCircle(c) {
+    await UI.say('まほうじんが ひかっている。\nダンジョンの そとへ でますか？', { wait: false });
+    const ok = await UI.yesno();
+    UI.msgClose();
+    if (!ok) return;
+    Sfx.play('spell');
+    await this.gotoMap(c.to, c.tx, c.ty, 'down');
+  },
   chestAt(x, y) { return (this.map.chests || []).find(c => c.x === x && c.y === y); },
   blocked(x, y) {
     const ch = mapTile(this.map, x, y, this.H.flags);
@@ -152,7 +162,13 @@ const Game = {
   },
 
   // ---------- 入力 ----------
-  onKey(k) {
+  // repeat: けっていボタンの おしっぱなしによる れんだ
+  onKey(k, repeat) {
+    if (repeat) {
+      // おなじ ひとに なんども はなしかけたり、タイトルで セーブを けしたり しないように
+      const t = UI.top();
+      if (!t || (this.mode === 'title' && !t.msg)) return;
+    }
     if (k === 'up' || k === 'down' || k === 'left' || k === 'right') {
       if (UI.busy()) { const t = UI.top(); if (t && !t.msg && !t.form) Sfx.play('cursor'); UI.handle(k); }
       return;
@@ -241,6 +257,8 @@ const Game = {
       await this.gotoMap(w.to, w.tx, w.ty, w.dir);
       return;
     }
+    const circle = this.circleAt(H.x, H.y);
+    if (circle) { await this.useCircle(circle); return; }
     const chest = this.chestAt(H.x, H.y);
     if (chest && !H.chests[chest.id]) { await this.openChest(chest); return; }
     const ch = mapTile(m, H.x, H.y, H.flags);
@@ -324,13 +342,16 @@ const Game = {
     const [dx, dy] = DV[H.dir];
     let tx = H.x + dx, ty = H.y + dy;
     let npc = this.npcAt(tx, ty);
-    if (!npc && mapTile(this.map, tx, ty) === '|') npc = this.npcAt(tx + dx, ty + dy);
+    // カウンターや テーブルごしに はなせる
+    if (!npc && ['|', 'k'].includes(mapTile(this.map, tx, ty))) npc = this.npcAt(tx + dx, ty + dy);
     if (npc && !npc.mv) {
       npc.dir = OPP[H.dir];
       await npc.def.talk(this.api);
       return;
     }
     if (mapTile(this.map, tx, ty, H.flags) === 'G') return Story.gate();
+    const circle = this.circleAt(H.x, H.y);
+    if (circle) return this.useCircle(circle);
     const ch = mapTile(this.map, H.x, H.y);
     if (ch === '>' || ch === '<') return UI.say('かいだんが ある。');
     await UI.say(`${H.name}は あたりを しらべた。\nしかし なにも みつからなかった。`);
@@ -676,7 +697,7 @@ const Game = {
       const inp = el.querySelector('input');
       const ok = () => { const v = [...inp.value.trim()].slice(0, 6).join(''); if (v) done(v); };
       el.addEventListener('click', (e) => { if (e.target.dataset && e.target.dataset.a === 'ok') ok(); });
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat) ok(); });
       setTimeout(() => { inp.focus(); inp.select(); }, 50);
     });
   },
@@ -845,6 +866,7 @@ const Game = {
         ctx.drawImage(tileCanvas(ch, m.theme, (ch === '~' || ch === '=' || ch === '%') ? frame : 0), x * TS - camX, y * TS - camY);
       }
     }
+    for (const c of (m.circles || [])) if (H.flags[c.flag]) ctx.drawImage(circleCanvas(Math.floor(now / 300) % 2), c.x * TS - camX, c.y * TS - camY);
     for (const c of (m.chests || [])) ctx.drawImage(chestCanvas(!!H.chests[c.id]), c.x * TS - camX, c.y * TS - camY);
     const bob = Math.floor(now / 280) % 2;
     // NPC
@@ -897,7 +919,7 @@ window.addEventListener('DOMContentLoaded', () => {
   layout();
   window.addEventListener('resize', layout);
   window.addEventListener('orientationchange', () => setTimeout(layout, 200));
-  Input.setHandler((k) => Game.onKey(k));
+  Input.setHandler((k, repeat) => Game.onKey(k, repeat));
   Input.bindDpad(document.getElementById('dpad'));
   Input.bindButton(document.getElementById('btnA'), 'a');
   Input.bindButton(document.getElementById('btnB'), 'b');

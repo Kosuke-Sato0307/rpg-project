@@ -26,7 +26,16 @@ const Input = (() => {
       }, 300);
     }
   }
-  function releaseAll() { for (const d of Object.keys(held)) setDir(d, false); }
+  // けっていボタンは おしっぱなしで れんだに なる（repeat = true で つたえる）
+  function holdA(on) {
+    clearTimeout(timers.a); clearInterval(timers.a);
+    if (!on) return;
+    onPress('a');
+    timers.a = setTimeout(() => {
+      timers.a = setInterval(() => onPress('a', true), 110);
+    }, 300);
+  }
+  function releaseAll() { for (const d of Object.keys(held)) setDir(d, false); holdA(false); }
 
   function isTyping(e) {
     const t = e.target;
@@ -37,12 +46,14 @@ const Input = (() => {
     const k = KEYMAP[e.key];
     if (!k) return;
     e.preventDefault();
-    if (k === 'a' || k === 'b') { if (!e.repeat) onPress(k); }
+    if (k === 'a') { if (!e.repeat) holdA(true); }
+    else if (k === 'b') { if (!e.repeat) onPress(k); }
     else setDir(k, true);
   });
   window.addEventListener('keyup', (e) => {
     const k = KEYMAP[e.key];
-    if (k && k !== 'a' && k !== 'b') setDir(k, false);
+    if (k === 'a') holdA(false);
+    else if (k && k !== 'b') setDir(k, false);
   });
   window.addEventListener('blur', releaseAll);
   document.addEventListener('visibilitychange', releaseAll);
@@ -65,8 +76,8 @@ const Input = (() => {
     el.addEventListener('pointercancel', end);
   }
   function bindButton(el, key) {
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('on'); onPress(key); });
-    const off = () => el.classList.remove('on');
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('on'); if (key === 'a') holdA(true); else onPress(key); });
+    const off = () => { el.classList.remove('on'); if (key === 'a') holdA(false); };
     el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
   }
 

@@ -3,6 +3,7 @@
 // 追加タイル: * 雪  F 雪の森  A 雪山  B 砂の岩山  E はいいろの山  q はいいろの大地  H ほこら
 //   N にじの橋（flags.dragon で わたれる）  W じげんの うず（flags.final で あらわれる）
 //   I 氷の洞窟  P 遺跡  V 火山  D やみの城  m 雪の町  d 砂漠の町  Y すいしょう  S 石像  J 石碑
+// circles: ボスを たおす（flag）と あらわれ、のると to へ でられる まほうじん
 // need: { stage, msg } … ものがたりが stage まで すすむまで はいれない（js/story.js の STAGES）
 
 MAPS.shrine1 = {
@@ -59,6 +60,7 @@ MAPS.shrine2 = {
     '#_#________<#___#',
     '#################',
   ],
+  circles: [{ x: 11, y: 5, flag: 'drop', to: 'world', tx: 26, ty: 22 }],
   warps: [
     { x: 11, y: 17, to: 'shrine1', tx: 3, ty: 1, dir: 'right' },
   ],
@@ -149,7 +151,7 @@ MAPS.norden = {
     't........p......~~~..t',
     't.#####..p..#####....t',
     't.#_k_#..p..#___#.t..t',
-    't.#___#..p..#_k_#....t',
+    't.#___#..p..#k__#....t',
     't.##+##..p..##+##....t',
     't...ppppppppppp......t',
     't........p...........t',
@@ -262,6 +264,7 @@ MAPS.ice2 = {
     '#_____#___________#',
     '###################',
   ],
+  circles: [{ x: 11, y: 5, flag: 'izel', to: 'world2', tx: 5, ty: 8 }],
   warps: [
     { x: 1, y: 11, to: 'ice1', tx: 3, ty: 13, dir: 'up' },
   ],
@@ -339,6 +342,7 @@ MAPS.ruin2 = {
     '#_______#___#_______#',
     '#####################',
   ],
+  circles: [{ x: 13, y: 5, flag: 'pharaoh', to: 'world2', tx: 37, ty: 28 }],
   warps: [
     { x: 19, y: 19, to: 'ruin1', tx: 1, ty: 5, dir: 'down' },
   ],
@@ -418,6 +422,7 @@ MAPS.volc2 = {
     '#____%#___#_______%_#',
     '#####################',
   ],
+  circles: [{ x: 13, y: 5, flag: 'dragon', to: 'world2', tx: 9, ty: 26 }],
   warps: [
     { x: 15, y: 21, to: 'volc1', tx: 3, ty: 7, dir: 'up' },
   ],
@@ -499,6 +504,7 @@ MAPS.dark2 = {
     '#_____#_____#_____#_#',
     '#####################',
   ],
+  circles: [{ x: 13, y: 5, flag: 'shadow', to: 'world2', tx: 38, ty: 7 }],
   warps: [
     { x: 19, y: 9, to: 'dark1', tx: 21, ty: 1, dir: 'down' },
     { x: 11, y: 1, to: 'dark3', tx: 8, ty: 13, dir: 'up' },
@@ -607,6 +613,7 @@ MAPS.abyss2 = {
     '#___#_____________#_#',
     '#####################',
   ],
+  circles: [{ x: 13, y: 5, flag: 'star', to: 'world2', tx: 20, ty: 7 }],
   warps: [
     { x: 19, y: 13, to: 'abyss1', tx: 11, ty: 1, dir: 'right' },
   ],

@@ -196,9 +196,12 @@ const Battle = {
     UI.msgClose();
   },
 
+  // うらコマンド「ステータス カンスト」の あいだは こうげきが すべて ぜんたいに あたる
+  hitsAll(H) { return !!H.flags.cheatStats; },
+
   async target(alive) {
     const a = alive();
-    if (a.length === 1) return a[0];
+    if (a.length === 1 || this.hitsAll(Game.H)) return a[0];
     const i = await UI.pick({ x: 172, y: 150, w: 230, title: 'あいて', items: a.map(e => e.name) });
     return i < 0 ? null : a[i];
   },
@@ -255,26 +258,28 @@ const Battle = {
         await say('しかし こうげきは はずれた！');
         return;
       }
-      if (sk.target === 'all') {
-        for (const t of alive()) await this.strike(H, t, rate, say, sk.pierce);
-        return;
-      }
+      const all = sk.target === 'all' || this.hitsAll(H);
       for (let i = 0; i < (sk.hits || 1) && alive().length; i++) {
         // ねらった てきを たおしたら のこりは べつの てきへ
-        const t = target && target.alive ? target : pickOne(alive());
-        const d = await this.strike(H, t, rate, say, sk.pierce);
-        if (sk.drain && d) {
-          const v = Math.min(s.mhp - H.hp, Math.ceil(d * sk.drain));
-          H.hp += v; drawStatus();
-          if (v) { Sfx.play('heal'); await say(`${H.name}は HPを ${v} すいとった！`); }
-        }
-        if (sk.breakDef && t.alive) {
-          // もとの しゅびの 4わりまで さがる
-          const def = Math.max(Math.floor(t.m.def * 0.4), t.def - Math.ceil(t.m.def * sk.breakDef));
-          await say(def < t.def ? `${t.name}の しゅびりょくが さがった！` : `${t.name}の しゅびは もう さがらない！`);
-          t.def = def;
-        }
+        const targets = all ? alive() : [target && target.alive ? target : pickOne(alive())];
+        for (const t of targets) await this.skillHit(H, sk, t, rate, say, drawStatus);
       }
+    }
+  },
+
+  // とくぎの 1げき（ダメージと ついかこうか）
+  async skillHit(H, sk, t, rate, say, drawStatus) {
+    const d = await this.strike(H, t, rate, say, sk.pierce);
+    if (sk.drain && d) {
+      const v = Math.min(heroStats(H).mhp - H.hp, Math.ceil(d * sk.drain));
+      H.hp += v; drawStatus();
+      if (v) { Sfx.play('heal'); await say(`${H.name}は HPを ${v} すいとった！`); }
+    }
+    if (sk.breakDef && t.alive) {
+      // もとの しゅびの 4わりまで さがる
+      const def = Math.max(Math.floor(t.m.def * 0.4), t.def - Math.ceil(t.m.def * sk.breakDef));
+      await say(def < t.def ? `${t.name}の しゅびりょくが さがった！` : `${t.name}の しゅびは もう さがらない！`);
+      t.def = def;
     }
   },
 
@@ -282,17 +287,19 @@ const Battle = {
     const s = heroStats(H);
     const retarget = (t) => (t && t.alive) ? t : pickOne(alive());
     if (act.type === 'attack') {
-      const t = retarget(act.target);
+      const targets = this.hitsAll(H) ? alive() : [retarget(act.target)];
       const rate = this.useCharge();
       await say(`${H.name}の こうげき！`);
-      if (Math.random() < 1 / 32) {
-        Sfx.play('crit');
-        await say('かいしんの いちげき！！');
-        await this.hitEnemy(t, Math.floor(s.atk * (0.9 + Math.random() * 0.2) * rate), say);
-      } else if (Math.random() < 1 / 40) {
-        await say(`${t.name}は すばやく みを かわした！`);
-      } else {
-        await this.strike(H, t, rate, say);
+      for (const t of targets) {
+        if (Math.random() < 1 / 32) {
+          Sfx.play('crit');
+          await say('かいしんの いちげき！！');
+          await this.hitEnemy(t, Math.floor(s.atk * (0.9 + Math.random() * 0.2) * rate), say);
+        } else if (Math.random() < 1 / 40) {
+          await say(`${t.name}は すばやく みを かわした！`);
+        } else {
+          await this.strike(H, t, rate, say);
+        }
       }
     } else if (act.type === 'skill') {
       await this.skillAct(H, act.sk, act.target, alive, say, drawStatus);
@@ -307,7 +314,7 @@ const Battle = {
         Sfx.play('heal');
         await say(`${H.name}の HPが ${v} かいふくした！`);
       } else if (sp.type === 'attack') {
-        const targets = sp.target === 'all' ? alive() : [retarget(act.target)];
+        const targets = sp.target === 'all' || this.hitsAll(H) ? alive() : [retarget(act.target)];
         for (const t of targets) await this.hitEnemy(t, rand(sp.pow[0], sp.pow[1]), say);
       }
     } else if (act.type === 'item') {

@@ -209,6 +209,7 @@ MAPS.cave2 = {
     '#####<##############',
     '####################',
   ],
+  circles: [{ x: 11, y: 3, flag: 'golem', to: 'world', tx: 7, ty: 5 }],
   warps: [
     { x: 5, y: 13, to: 'cave1', tx: 18, ty: 1, dir: 'down' },
   ],

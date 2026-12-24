@@ -648,6 +648,30 @@ function drawTile(ctx, ch, t, frame) {
   }
 }
 
+// ダンジョンの そとへ でる まほうじん（ゆかの うえに かさねる）
+function circleCanvas(frame) {
+  const key = 'circle' + frame;
+  let c = _tileCache.get(key);
+  if (c) return c;
+  c = makeCanvas(TS, TS);
+  const ctx = c.getContext('2d');
+  const ring = (r, col) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if (Math.abs(Math.hypot(x - 7.5, y - 7.5) - r) < 0.55) px(ctx, x, y, 1, 1, col);
+    }
+  };
+  ctx.globalAlpha = 0.35;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 7.5, y - 7.5) < 7) px(ctx, x, y, 1, 1, '#40a0ff');
+  ctx.globalAlpha = 1;
+  const hi = frame ? '#ffffff' : '#80e8ff', lo = frame ? '#80e8ff' : '#3090f0';
+  ring(7, hi); ring(3, lo);
+  // なかの ほし
+  for (let i = 0; i < 4; i++) { px(ctx, 7 - i, 3 + i, 1, 1, hi); px(ctx, 8 + i, 3 + i, 1, 1, hi); px(ctx, 7 - i, 12 - i, 1, 1, hi); px(ctx, 8 + i, 12 - i, 1, 1, hi); }
+  px(ctx, 7, 7, 2, 2, '#ffffff');
+  _tileCache.set(key, c);
+  return c;
+}
+
 function chestCanvas(open) {
   const key = 'chest' + (open ? 1 : 0);
   let c = _tileCache.get(key);
